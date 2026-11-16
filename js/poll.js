@@ -33,8 +33,9 @@
  * game, not an election. Anything stronger means accounts, and accounts cost
  * more than the poll is worth.
  *
- * Everything degrades. No config, no network, or a closed poll: the screen
- * simply is not offered, and the game is exactly as it was.
+ * Everything degrades. No config, or a ballot closed for more than STALE_DAYS:
+ * the screen simply is not offered, and the game is exactly as it was. A
+ * freshly closed ballot is still shown, with the tally, for that grace window.
  */
 (function () {
   'use strict';
@@ -53,7 +54,18 @@
       if (!url || !anonKey) return;
       this._sb = { url: String(url).replace(/\/$/, ''), key: String(anonKey) };
     },
-    get enabled() { return !!this._sb && !!this.current; },
+    // A closed ballot stays on screen for a grace window ("Voting is closed.
+    // The winner is being built.") and then takes itself down. The promise in
+    // that sentence is only kept if somebody reads the tally and opens the
+    // next ballot; when nobody does, the game used to repeat it for as long as
+    // the config sat there — September carried it for ten days, and the
+    // 2026-10 ballot was still saying it on 16 Nov with the backend gone, so
+    // there was no tally to build from at all. After STALE_DAYS the button and
+    // the screen simply disappear, which is the honest default: no ballot is
+    // better than a promise nobody is keeping. Opening the next ballot (a new
+    // id and closes in config.js) brings it straight back.
+    STALE_DAYS: 7,
+    get enabled() { return !!this._sb && !!this.current && !this.stale; },
 
     // A stable, anonymous id for this install. Not a device fingerprint and not
     // tied to anything else the player has — its only job is "has this copy of
@@ -101,15 +113,25 @@
       return this.hasVoted() ? v.slice(this.current.id.length + 1) : '';
     },
 
+    // Compared as plain YYYY-MM-DD in the player's own day, the same rule the
+    // Daily uses — a poll should not close at a different moment for two
+    // people looking at the same screen.
+    _ymd(d) {
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+        + '-' + String(d.getDate()).padStart(2, '0');
+    },
     get closed() {
       if (!this.current || !this.current.closes) return false;
-      // Compared as plain YYYY-MM-DD in the player's own day, the same rule the
-      // Daily uses — a poll should not close at a different moment for two
-      // people looking at the same screen.
-      const d = new Date();
-      const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
-        + '-' + String(d.getDate()).padStart(2, '0');
-      return today > this.current.closes;
+      return this._ymd(new Date()) > this.current.closes;
+    },
+    // Closed for longer than the grace window. Day arithmetic goes through a
+    // local Date at noon, so a DST change can never move the boundary a day.
+    get stale() {
+      const c = this.current && this.current.closes;
+      const m = c && /^(\d{4})-(\d{2})-(\d{2})$/.exec(c);
+      if (!m) return false;
+      const end = new Date(+m[1], +m[2] - 1, +m[3] + this.STALE_DAYS, 12);
+      return this._ymd(new Date()) > this._ymd(end);
     },
 
     _fetch(path, opts) {

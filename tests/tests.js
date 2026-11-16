@@ -3445,6 +3445,60 @@
     }
   });
 
+  test('Next-update vote: a closed ballot takes itself down after the grace window', async () => {
+    // "Voting is closed. The winner is being built." is only true while somebody
+    // is building it. September carried that sentence for ten days, and the
+    // 2026-10 ballot was still saying it on 16 Nov with no backend to count
+    // from. Inside the grace window the closed ballot is shown; after it the
+    // button and the screen are gone, and a new ballot brings them back.
+    await loadGameMarkup();
+    freshStorage();
+    const P = L.Poll;
+    const keepSb = P._sb, keepCur = P.current, keepRes = P._results;
+    const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+    const daysAgo = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - n); return ymd(d); };
+    P._sb = { url: 'https://example.invalid', key: 'x' };
+    const base = { id: 'stale-1', options: [{ id: 'a', kind: 'mode', name: 'A', desc: 'a' }] };
+    const row = () => document.getElementById('poll-row');
+    try {
+      P.current = Object.assign({}, base, { closes: daysAgo(0) });
+      eq(P.closed, false, 'a ballot closing today is still open');
+      eq(P.enabled, true, 'and shown');
+
+      P.current = Object.assign({}, base, { closes: daysAgo(1) });
+      eq(P.closed, true, 'the day after, it is closed');
+      eq(P.stale, false, 'but not stale');
+      eq(P.enabled, true, 'so the closed ballot is still on screen');
+
+      P.current = Object.assign({}, base, { closes: daysAgo(P.STALE_DAYS) });
+      eq(P.stale, false, 'the last day of the grace window still shows it');
+      L.UI.refreshPoll();
+      if (row()) assert(!row().classList.contains('hidden'), 'with the menu button');
+
+      P.current = Object.assign({}, base, { closes: daysAgo(P.STALE_DAYS + 1) });
+      eq(P.stale, true, 'the day after the grace window it is stale');
+      eq(P.enabled, false, 'and the feature is off');
+      eq(P.shouldOffer(), false, 'never offered');
+      L.UI.refreshPoll();
+      if (row()) assert(row().classList.contains('hidden'), 'and the menu button is gone');
+
+      P.current = { id: 'next-1', closes: '2999-01-01', options: base.options };
+      eq(P.enabled, true, 'opening the next ballot brings it back');
+      L.UI.refreshPoll();
+      if (row()) assert(!row().classList.contains('hidden'), 'button and all');
+
+      P.current = Object.assign({}, base, { closes: '' });
+      eq(P.stale, false, 'a ballot with no closing date never goes stale');
+      P.current = Object.assign({}, base, { closes: 'end of October' });
+      eq(P.stale, false, 'nor does one with a date it cannot read');
+    } finally {
+      P._sb = keepSb; P.current = keepCur; P._results = keepRes;
+      L.UI.refreshPoll();
+      freshStorage();
+    }
+  });
+
   test('Next-update vote: option text comes from config, in every language', () => {
     // The ballot changes monthly. If its words lived in i18n.js, running a new
     // poll would mean shipping code — and a monthly promise you can only keep

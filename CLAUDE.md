@@ -7,13 +7,45 @@ dependencies**, PWA, wrapped for iOS/Android with Capacitor.
 - Repo: `KaanIpek/lumen` — **public**, deliberately (free Pages hosting + free macOS CI runner)
 - Package: `com.rldgames.lumen` (Android) / bundle `com.lumen.game` (iOS) · Play app `4973199188286450484` · ASC app `6797276640`
 
-State below was measured on **2026-10-01**, not assumed. Anything marked
+State below was measured on **2026-10-01**, not assumed, except the
+**2026-11-16** block, which supersedes it where they disagree. Anything marked
 *last known* was not re-checked; verify before acting on it. **This file records
 a state, and state expires.**
 
 ---
 
-## Where we are
+## 2026-11-16 — the backend is gone from DNS (measured on the new machine)
+
+- **`tkmrtcqbqvksiuhzlgqe.supabase.co` is NXDOMAIN** — from the local resolver
+  *and* from 1.1.1.1. In the same minute Tempo's Supabase host resolved, and
+  BulkSift's was NXDOMAIN too. That pattern is what a **paused free-plan
+  project** looks like (a free org keeps two projects active; idle ones pause).
+  It is *not* proof of deletion. Everything online in the live game is down
+  with it: the vote, the boards, sign-in, the daily reward/codes.
+- **So the 2026-10 tally cannot be read, and no winner was picked.** Do not
+  pick one from a guess. Owner: Supabase dashboard → the LUMEN project →
+  *Restore* (free plan allows restore for a limited time after a pause, and
+  only while the org is under its active-project limit — that may mean pausing
+  something else, which is the owner's call). Then read
+  `poll_tally?poll_id=eq.2026-10` and do task 1 below.
+- **The live game had been saying "The winner is being built" since 1 Nov.**
+  Fixed locally (not pushed): a closed ballot now takes itself down
+  `Poll.STALE_DAYS` (7) days after `closes` — button, screen and offer all go,
+  and a new ballot id brings them back. Test: "a closed ballot takes itself down
+  after the grace window"; mutation-checked (removing `!this.stale` fails it).
+- **The asset stamp had not moved since 5 Sep** (`260905010607`), and scripts
+  are served cache-first by `?v=` URL. Earlier releases reached returning PWA
+  players only because each one also edited `sw.js`. A change that does not
+  touch `sw.js` never reaches them without `node tools/bump-version.js`. Bumped
+  to `261116201601` in the same local commit.
+- Tests **347/347** in headless Chrome at 1280×900 (external requests blocked);
+  `tools/build-web.js` and `mobile/sync-web.js` pass. Codex's earlier pass the
+  same day: Android `cap sync` OK (9 plugins), two `node_modules` junctions
+  repaired, no Gradle build yet (shared heavy-job lock was held; Gradle 8.11.1
+  is not cached; use Android Studio's JBR, PATH Java is 8), no device attached.
+- Store/live state (1.0.7/98 on both stores) was **not** re-checked today.
+
+## Where we are (2026-10-01)
 
 | | |
 |---|---|
@@ -24,7 +56,7 @@ a state, and state expires.**
 | AdMob | Android **linked to the Play listing on 30 Sep** ("Getting ready", a 2–3 day review, then the limit lifts). iOS Ready |
 | Players | ~15 monthly active Android devices, 4 production installs, 13 leaderboard rows ever (the last on 7 Sep). Earnings ≈ $0 |
 | Vote | 2026-10 ballot open until **31 Oct**: Mirrorworld / Aurora set / Duet. Votes reach the database now |
-| Tests | 346, all green |
+| Tests | 346, all green (347 on 2026-11-16) |
 | Content | 14 modes, 23 worlds, 16 signatures (derive these, never quote from memory) |
 
 `release.json` reads `version 1.0.7, build 98, iosBuild 98, androidBuild 98`, raised on
@@ -34,10 +66,15 @@ a state, and state expires.**
 
 ## Next tasks, in order
 
-1. **When the 2026-10 ballot closes (31 Oct):** read
+0. **Push the local stale-ballot commit** (owner's go-ahead; a push to `main`
+   deploys Pages). Web only — the mobile apps pick it up with the next binary.
+1. **The 2026-10 ballot closed on 31 Oct — blocked on the backend (see the
+   2026-11-16 block).** Once the project is restored: read
    `poll_tally?poll_id=eq.2026-10`, build the winner, open the next ballot and set
-   its `last`. A ballot left to expire tells every player "The winner is being
-   built" — that is how September carried a false promise for ten days.
+   its `last`. If the votes are gone for good, do what September did: pick by
+   hand and let the screen say "from the last ballot", never "the winner". A
+   ballot left to expire tells every player "The winner is being built" — the
+   7-day `STALE_DAYS` window now caps that, it does not replace doing this.
 2. **AdMob payout** — identity verification and bank details only open at $10.
    This one is the owner's to do, not ours.
 3. **Play promotional video** — blocked twice over: the field takes a YouTube URL

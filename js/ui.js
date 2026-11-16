@@ -824,8 +824,9 @@
     },
 
     // ---- the next-update vote ----------------------------------------------
-    // Shown only when a poll is actually configured and open. The button does
-    // not exist otherwise, because an empty ballot is worse than no ballot.
+    // Shown only when a poll is configured and open, or closed within the
+    // grace window (Poll.STALE_DAYS). The button does not exist otherwise,
+    // because an empty ballot — or a stale promise — is worse than no ballot.
     renderPoll() {
       const P = LUMEN.Poll;
       const list = $('poll-list'), foot = $('poll-foot');
