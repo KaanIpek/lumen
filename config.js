@@ -115,13 +115,14 @@
     },
 
     poll: {
-      id: '2026-10',                // any string; changing it opens a fresh vote for everybody
-      closes: '2026-10-31',          // YYYY-MM-DD, in the player's own day
-      // What came of the last ballot, shown on the vote screen. The 2026-09
-      // votes never reached the server (js/poll.js has the story), so there was
-      // no winner to honour: PACER was picked from that ballot by hand, and the
-      // screen says "from the last ballot", never "the winner".
-      last: { name: { en: 'Pacer', tr: 'Tempo', es: 'Liebre', zh: '配速' } },
+      id: '2026-12',                // any string; changing it opens a fresh vote for everybody
+      closes: '2026-12-31',          // YYYY-MM-DD, in the player's own day
+      // What came of the last ballot, shown on the vote screen. The 2026-10
+      // ballot was read on 2026-11-29, once the Supabase project was restored:
+      // Duet 2, Mirrorworld 1, Aurora set 0. DUET is that winner (js/modes.js).
+      // (2026-09 never counted -- js/poll.js has the story -- and PACER was
+      // picked from it by hand.) The two that lost stay on this ballot.
+      last: { name: { en: 'Duet', tr: 'Düet', es: 'Dúo', zh: '双子' } },
       options: [
         // name/desc take a plain string, or a { en, tr, es, zh } map.
         // kind is one of: mode | map | cosmetic
@@ -141,12 +142,12 @@
                   tr: 'Kutup ışığı temalı orb, iz ve imza.',
                   es: 'Esfera, estela y firma con un mismo aire de aurora boreal.',
                   zh: '光球、拖尾与签名，统一的北极光造型。' } },
-        { id: 'duet', kind: 'mode',
-          name: { en: 'Duet', tr: 'Düet', es: 'Dúo', zh: '双子' },
-          desc: { en: 'Two orbs, one tap. They always flip in opposite directions.',
-                  tr: 'İki top, tek dokunuş. Her zaman ters yönlere dönerler.',
-                  es: 'Dos esferas, un toque. Siempre giran en sentidos opuestos.',
-                  zh: '两颗光球，一次点击。它们总是朝相反方向翻转。' } },
+        { id: 'overdrive', kind: 'mode',
+          name: { en: 'Overdrive', tr: 'Hız Aşımı', es: 'Sobremarcha', zh: '超速' },
+          desc: { en: 'Every mote you catch speeds the corridor up. Break your chain and it eases off.',
+                  tr: 'Yakaladığın her ışık koridoru hızlandırır. Zincirin koparsa yavaşlar.',
+                  es: 'Cada mota que atrapas acelera el pasillo. Si rompes la cadena, afloja.',
+                  zh: '每收集一个光点，走廊就会加速。连击一断，速度就会回落。' } },
       ],
     },
 

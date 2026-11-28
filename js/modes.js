@@ -276,6 +276,45 @@
       accent: 122,                   // 27 off rubber's 95, 28 off mirror's 150
       pacer: true,
     },
+    {
+      // DUET — the 2026-10 ballot's winner (2 of 3 votes; Mirrorworld 1, Aurora
+      // set 0). Two orbs, one tap, and they always flip in opposite directions.
+      //
+      // The second orb is not a second body with its own physics: it is the
+      // player's REFLECTION across the middle of the corridor, recomputed every
+      // frame (Game.syncTwin). That is what makes "always opposite" true by
+      // construction rather than by two simulations happening to agree.
+      //
+      // Every gate shows TWO openings of an ordinary size, one per orb. They
+      // are not reflections of each other: the mirror of the twin's opening
+      // sits 45-60% of an opening above or below the player's (`skew`), so the
+      // band both orbs fit through is where the two agree -- the edge of each,
+      // never the middle of either (Game.layoutDuet has the measurement that
+      // forced this). The mode is reading two openings at once, and it never
+      // asks for a band that is not there: a test pins that both orbs clear it.
+      //
+      // `gap` is 1.25 because that band is 40-55% of an opening: the openings
+      // are drawn bigger so the window you actually thread stays at half to two
+      // thirds of Classic's, and never under the orb at the tightest ramp.
+      // Openings keep Classic's 2% `lip` off each wall.
+      //
+      // Gates are always plain here (no moving, pulsing or double gates), the
+      // world's tide is held still and traps are off, because each of those
+      // moves an opening the SAME way while the twin moves the OTHER way: the
+      // shared window would close by twice the travel. `duet` is read by
+      // Game.layoutObstacle/applyTide/trapsOn/syncTwin and nowhere else.
+      id: 'duet',
+      gap: 1.25, speed: 0.94, spawn: 1.08, ramp: 0.85,
+      // Paid like a READING mode, not a hard one. Measured on 2026-11-29 at
+      // 390x844: an autopilot that tracks the shared window survived 6 of 6
+      // runs to the 180s cap (plain gates, no traps); one that aims at an
+      // opening and ignores the twin died at 4-30s in 8 of 8. The difficulty is
+      // the read, like MIRROR's, and the shards sit under MIRROR's so a player
+      // who has learned the read does not find the best farm in the game here.
+      scoreMul: 1.3, shardMul: 1.1, ranked: true, lethal: true,
+      accent: 70,                   // the middle of the widest free band: 25 off precision's 45, 25 off rubber's 95
+      duet: { skew: [0.45, 0.60], lip: 0.02 },
+    },
   ];
 
   const byId = {};

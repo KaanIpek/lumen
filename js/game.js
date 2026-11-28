@@ -2892,6 +2892,9 @@
         trail: [],
         alive: true,
       };
+      // DUET's second orb. Derived from the player every frame (syncTwin), so
+      // the only state it owns is its trail; null in every other mode.
+      this.twin = null;
     }
 
     // ---- difficulty knobs ------------------------------------------------
@@ -2971,6 +2974,10 @@
     // immediately, if the day is a trap day.
     get trapsOn() {
       if (this.tutorial || this.attract) return false;
+      // DUET: trap placement only ever cleared a path for ONE orb, so a trap
+      // could sit across the twin's only window. Off, rather than a trap that
+      // lies (see modes.js).
+      if (this.mode && this.mode.duet) return false;
       if (this.world && this.world.traps) return true;   // a haunted world, from the whistle
       if (this.mutator === 'traps') return true;
       return this.elapsed > 35;
@@ -3749,7 +3756,7 @@
         // pick whichever gap of this gate is cheapest to reach
         let gap = target.gaps[0];
         for (const g of target.gaps) if (Math.abs(g.y - p.y) < Math.abs(gap.y - p.y)) gap = g;
-        want = gap.y;
+        want = (this.mode && this.mode.duet) ? this.duetAim(target, p.y) : gap.y;
         // BRITTLE: the demo has to PLAY the mode, not duck it. The autopilot
         // aims at gap centres, so without this the wallpaper behind the main
         // menu would show the mode being played wrong, forever — which no other
@@ -4244,6 +4251,10 @@
       // player is given a still reference first.
       const ri = (o.rise && e >= o.rise.from) ? o.rise : null;
       if (ri && kind === 'normal') kind = 'moving';
+      // DUET: every gate is plain (see modes.js). Decided AFTER the archetype
+      // roll, not instead of it, so the generator draws exactly the numbers it
+      // always drew and nothing downstream of this shifts.
+      if (o.plain) kind = 'normal';
 
       const spec = {
         kind, gapH, moveAmp: 0, pulseAmp: 0,
@@ -4335,6 +4346,8 @@
         if (ob.gaps.length !== 2) ob.gaps = [{ y: 0, h: 0 }, { y: 0, h: 0 }];
         ob.gaps[0].y = cy - half; ob.gaps[0].h = gh;
         ob.gaps[1].y = cy + half; ob.gaps[1].h = gh;
+      } else if (this.mode && this.mode.duet) {
+        this.layoutDuet(ob);
       } else {
         if (ob.gaps.length !== 1) ob.gaps = [{ y: 0, h: 0 }];
         ob.gaps[0].y = cy; ob.gaps[0].h = ob.baseGapH;
@@ -4351,6 +4364,92 @@
       this.applyTide(ob);
     }
 
+    // ---- DUET -------------------------------------------------------------
+    // The mirror of a height across the middle of the corridor. The twin flies
+    // here, and it is the whole of "they always flip in opposite directions".
+    mirrorY(y) { return this.playTop + this.playBottom - y; }
+
+    // Two openings per gate, each the size of an ordinary opening: A for the
+    // player and B for the twin. B is NOT A's reflection: its mirror sits
+    // `skew` x the opening's height above or below A. The window both orbs fit
+    // through is where A and mirror(B) overlap -- one edge of each, never the
+    // middle of either.
+    //
+    // That offset is the whole mode. Measured on 2026-11-29: with B drawn as
+    // A's reflection (or within a few percent of it), an autopilot that aimed
+    // at the middle of the nearest opening and never once thought about the
+    // twin survived every one of 8 runs to the 180s cap -- the twin was
+    // decoration. With the middle of each opening outside the shared window,
+    // aiming at an opening kills the twin; reading where the two agree is what
+    // gets you through.
+    //
+    // THE FAIRNESS ARGUMENT, which a test pins: an orb in the overlap has its
+    // twin in mirror(overlap), which is inside B -- so both are clear, and the
+    // overlap is never narrower than (1 - skew max) of an ordinary opening.
+    // The same holds with the roles swapped (player in B's band, twin in A's).
+    //
+    // A is exactly makeSpec's opening, so it inherits Classic's 2% lip and every
+    // reach guarantee; the shift goes TOWARD the middle whenever the other way
+    // would run mirror(B) into a wall. The skew comes from a hash of the spec,
+    // NOT from this.rng: the generator draws exactly the numbers it always drew,
+    // and a resize re-lays the same gate identically. Openings are kept sorted
+    // top to bottom and merged when they touch, which drawObstacles' cursor walk
+    // assumes; a merged gate keeps a zero-height second gap so ob.gaps never
+    // changes length.
+    layoutDuet(ob) {
+      const s = ob.spec, top = this.playTop, H = this.playH, d = this.mode.duet;
+      const hash = (k) => {
+        const v = Math.sin((s.movePhase + 1.7) * (12.9898 + k * 78.233) + s.motePulse * 3.1) * 43758.5453;
+        return v - Math.floor(v);
+      };
+      const lip = d.lip || 0, h = s.gapH, half = h * 0.5;
+      const c = clamp(s.c, half + lip, 1 - half - lip);
+      const skew = h * (d.skew[0] + (d.skew[1] - d.skew[0]) * hash(1));
+      let dir = hash(2) < 0.5 ? -1 : 1;
+      if (c + dir * skew - half < lip || c + dir * skew + half > 1 - lip) dir = -dir;
+      const cb = c + dir * skew;                     // centre of mirror(B)
+      const a = [c - half, c + half];
+      const b = [1 - cb - half, 1 - cb + half];      // B itself
+      const [u, l] = a[0] <= b[0] ? [a, b] : [b, a];
+      if (ob.gaps.length !== 2) ob.gaps = [{ y: 0, h: 0 }, { y: 0, h: 0 }];
+      const put = (g, lo, hi) => { g.y = top + (lo + hi) * 0.5 * H; g.h = (hi - lo) * H; };
+      if (u[1] >= l[0]) {
+        const hi = Math.max(u[1], l[1]);
+        put(ob.gaps[0], u[0], hi);
+        put(ob.gaps[1], hi, hi);
+      } else {
+        put(ob.gaps[0], u[0], u[1]);
+        put(ob.gaps[1], l[0], l[1]);
+      }
+      // The window itself: the overlap of A and mirror(B). Motes and power-ups
+      // ride here (gap: null makes them read baseGapY), so a reward is never
+      // placed where only one orb fits.
+      ob.baseGapY = top + (c + cb) * 0.5 * H;
+      ob.duetWin = (h - skew) * H;
+    }
+
+    // Where to aim for a DUET gate: whichever of the two safe windows is
+    // nearer. Used by the menu demo and by the tests' autopilot, which would
+    // otherwise aim at an opening's centre and fly the twin into a bar.
+    duetAim(ob, y) {
+      const a = ob.baseGapY, b = this.mirrorY(a);
+      return Math.abs(a - y) <= Math.abs(b - y) ? a : b;
+    }
+
+    // The twin, recomputed from the player: same x, same size, same squash,
+    // mirrored height and velocity, opposite gravity.
+    syncTwin() {
+      const p = this.player;
+      if (!(this.mode && this.mode.duet)) { this.twin = null; return null; }
+      const t = this.twin || (this.twin = { trail: [] });
+      t.x = p.x; t.y = this.mirrorY(p.y);
+      t.vy = -p.vy; t.dir = -p.dir;
+      t.r = p.r; t.baseR = p.baseR;
+      t.sx = p.sx; t.sy = p.sy;
+      t.alive = p.alive;
+      return t;
+    }
+
     // Tidal breathes the whole corridor in and out — every opening drifts
     // together, so the field reads as one moving thing rather than as noise.
     //
@@ -4363,6 +4462,10 @@
     applyTide(ob) {
       const tide = this.world && this.world.tide;
       if (!tide) return;
+      // DUET holds its gates still: the tide moves both openings the same way
+      // while the twin moves the other way, so it would close the shared window
+      // by twice its travel (see modes.js).
+      if (this.mode && this.mode.duet) return;
       const off = Math.sin(this.elapsed * tide.speed) * this.playH * tide.amp;
       for (const g of ob.gaps) {
         const base = g.baseY != null ? g.baseY : g.y;
@@ -4447,7 +4550,8 @@
           { gapMul: this.gapMul, minGap: this.minGapFrac,
             rampT: this.rampT, rise: this.world && this.world.rise,
             jump: this.mode && this.mode.jump,
-            jumpMin: this.mode && this.mode.jumpMin });
+            jumpMin: this.mode && this.mode.jumpMin,
+            plain: !!(this.mode && this.mode.duet) });
       this.lastC = spec.c;
       this._lastSpecTight = !!spec.tight;
 
@@ -4456,7 +4560,10 @@
       if (this.mode && this.mode.fault) this.placeFault(ob);
       this.obstacles.push(ob);
 
-      const g = ob.gaps.length > 1 ? ob.gaps[spec.moteGap] : ob.gaps[0];
+      // DUET: the reward rides the safe window (baseGapY, via gap: null), never
+      // an opening, because most of an opening is only safe for one of the two.
+      const duet = !!(this.mode && this.mode.duet);
+      const g = duet ? null : ob.gaps.length > 1 ? ob.gaps[spec.moteGap] : ob.gaps[0];
       // The third and last way a collectable could end up inside a trap: the
       // TRAP was already there and the gate arrived afterwards. Traps and gates
       // scroll at the same speed, so an overlap decided here is permanent.
@@ -4486,17 +4593,17 @@
       // Only `moving` gates carry moveAmp and they are always single-gap, so
       // baseGapY is that gap's resting centre; a double gate's reward rides one
       // of its two openings, so for everything else it is the gap's own baseY.
-      const ry = ob.moveAmp ? ob.baseGapY : g.baseY;
+      const ry = (duet || ob.moveAmp) ? ob.baseGapY : g.baseY;
       if (spec.power) {
         const r = this.baseR * 1.15;
         if (!this.trapCovers(mx, ry, r, swing)) {
-          this.powers.push({ x: mx, y: g.y, r, type: spec.power, pulse: spec.motePulse, ob, gap: g });
+          this.powers.push({ x: mx, y: duet ? ry : g.y, r, type: spec.power, pulse: spec.motePulse, ob, gap: g });
         }
       } else if (spec.mote) {
         // reward mote in a gap (biased toward the natural path)
         const r = this.baseR * (spec.bounty ? 1.05 : 0.85);
         if (!this.trapCovers(mx, ry, r, swing)) {
-          this.motes.push({ x: mx, y: g.y, r, taken: false, pulse: spec.motePulse, ob, gap: g, bounty: !!spec.bounty });
+          this.motes.push({ x: mx, y: duet ? ry : g.y, r, taken: false, pulse: spec.motePulse, ob, gap: g, bounty: !!spec.bounty });
         }
       }
     }
@@ -4533,8 +4640,9 @@
       if (this.mode && this.mode.fault) this.placeFault(ob);
       this.obstacles.push(ob);
       if (spec.mote) {
-        const g = ob.gaps[0];
-        this.motes.push({ x: ob.x + ob.w * 0.5, y: g.y, r: this.baseR * 0.85, taken: false, pulse: spec.motePulse, ob, gap: g });
+        // DUET's lesson puts the mote in the safe window, as spawnObstacle does
+        const g = (this.mode && this.mode.duet) ? null : ob.gaps[0];
+        this.motes.push({ x: ob.x + ob.w * 0.5, y: g ? g.y : ob.baseGapY, r: this.baseR * 0.85, taken: false, pulse: spec.motePulse, ob, gap: g });
       }
     }
 
@@ -4588,14 +4696,19 @@
       // spawn line and can end up a fraction of a pixel from where we're about
       // to sit — near enough that a bare edge test calls it "clear" and drops a
       // mote flush against a wall. Nothing should ever be that close by accident.
+      // DUET: a mote is only clear air if the TWIN is in clear air too when
+      // the player takes it, or reaching for it is a bait into a bar.
+      const heights = (this.mode && this.mode.duet) ? [y, this.mirrorY(y)] : [y];
       for (const ob of this.obstacles) {
         if (x + r + margin < ob.x || x - r - margin > ob.x + ob.w) continue;
-        let inGap = false;
-        for (const g of ob.gaps) {
-          const band = this.gapAlwaysOpen(ob, g);
-          if (y - r - margin > band[0] && y + r + margin < band[1]) { inGap = true; break; }
+        for (const yy of heights) {
+          let inGap = false;
+          for (const g of ob.gaps) {
+            const band = this.gapAlwaysOpen(ob, g);
+            if (yy - r - margin > band[0] && yy + r + margin < band[1]) { inGap = true; break; }
+          }
+          if (!inGap) return; // would be embedded in the bar — skip this one
         }
-        if (!inGap) return; // would be embedded in the bar — skip this one
       }
       // ...and the same question for the traps, which scroll alongside us
       if (this.trapCovers(x, y, r)) return;
@@ -4791,6 +4904,13 @@
       // trail
       p.trail.unshift({ x: p.x, y: p.y });
       while (p.trail.length > (LUMEN.Q ? LUMEN.Q.trailLen : 18)) p.trail.pop();
+      // DUET: the twin is placed AFTER every write to the player above (walls,
+      // swell, squash), so it can never be a frame behind its reflection.
+      const tw = this.syncTwin();
+      if (tw) {
+        tw.trail.unshift({ x: tw.x, y: tw.y });
+        while (tw.trail.length > p.trail.length) tw.trail.pop();
+      }
       // ambient orb sparkle
       if (Math.random() < 0.5 * (LUMEN.Q ? LUMEN.Q.particles : 1)) {
         this.particles.spawn({
@@ -4907,10 +5027,15 @@
         // ducked.
         else if (this.mode && this.mode.fault && !ob.broken && this.faultHit(p, ob)) this.shatter(ob);
         // collision
-        else if (!ob.broken && this.hitObstacle(p, ob)) {
+        else if (!ob.broken && (this.hitObstacle(p, ob) || (tw && this.hitObstacle(tw, ob)))) {
           // the tutorial coaches instead of ending the run
           if (this.tutorial) { this.tutSoftFail(); return; }
           if (this.shield) { this.breakShield(ob); return; }
+          // DUET: when it was the twin that hit, show it where it happened —
+          // die() bursts at the player, who may be in clear air.
+          if (tw && !this.hitObstacle(p, ob)) {
+            this.particles.burst(tw.x, tw.y, 22, { color: this.orbColor(1), spMax: 320, lifeMax: 0.8, sizeMax: 4 });
+          }
           this.die(); return;
         }
       }
@@ -4924,8 +5049,9 @@
         else w.x -= scroll * gdt;
         w.pulse += gdt * 4;
         if (w.x < -30) { this.powers.splice(i, 1); continue; }
-        const dx = w.x - p.x, dy = w.y - p.y;
-        if (dx * dx + dy * dy < (w.r + p.r) * (w.r + p.r) * 1.3) {
+        const dx = w.x - p.x, dy = w.y - p.y, ty = tw ? w.y - tw.y : Infinity;
+        // DUET: either orb picks it up
+        if (Math.min(dx * dx + dy * dy, dx * dx + ty * ty) < (w.r + p.r) * (w.r + p.r) * 1.3) {
           this.collectPower(w);
           this.powers.splice(i, 1);
         }
@@ -4960,8 +5086,8 @@
         }
         m.pulse += gdt * 6;
         if (m.x < -20) { this.motes.splice(i, 1); continue; }
-        const dx = m.x - p.x, dy = m.y - p.y;
-        if (!m.taken && dx * dx + dy * dy < (m.r + p.r) * (m.r + p.r) * 1.25) {
+        const dx = m.x - p.x, dy = m.y - p.y, ty = tw ? m.y - tw.y : Infinity;
+        if (!m.taken && Math.min(dx * dx + dy * dy, dx * dx + ty * ty) < (m.r + p.r) * (m.r + p.r) * 1.25) {
           this.collectMote(m);
           this.motes.splice(i, 1);
         }
@@ -5787,7 +5913,19 @@
       // transforms applied here, so a ghost drawn outside it would sit
       // un-rotated and un-mirrored on exactly the days those twists come up.
       this.drawGhost(ctx);
-      if (this.state !== State.MENU) this.drawPlayer(ctx);
+      if (this.state !== State.MENU) {
+        // DUET: the twin goes through the very same drawPlayer — trail, skin,
+        // deco, glow — by standing in for the player for one call. It is
+        // identical on purpose: there is no "real" orb, both are yours.
+        // Gated on the PLAYER: die() clears p.alive and no further frame syncs
+        // the twin, so its own flag would leave it hanging on the death screen.
+        if (this.twin && this.player.alive) {
+          const me = this.player;
+          this.player = this.twin;
+          try { this.drawPlayer(ctx); } finally { this.player = me; }
+        }
+        this.drawPlayer(ctx);
+      }
       this.rings.draw(ctx);
       this.particles.draw(ctx);
       this.texts.draw(ctx);

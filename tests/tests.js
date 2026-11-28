@@ -24,7 +24,9 @@
     if (fn.constructor && fn.constructor.name === 'AsyncFunction') {
       const slot = { name, pass: true };
       results.push(slot);
-      deferred.push(() => fn().catch((e) => {
+      // window.__RUNNING names the async test in flight, so tooling can say
+      // WHICH one hangs instead of only "no results".
+      deferred.push(() => (window.__RUNNING = name, fn()).catch((e) => {
         slot.pass = false;
         slot.error = e && e.message ? e.message : String(e);
       }));
@@ -122,7 +124,10 @@
           // autopilot that keeps aiming at gap centres plays the mode exactly
           // backwards and every test built on it would measure the wrong game.
           const fb = g.faultBand ? g.faultBand(ob) : null;
-          tg = fb ? (fb.y0 + fb.y1) * 0.5 : gp.y;
+          // DUET: an opening's centre is only safe for one orb; aim at the
+          // window both share, or every DUET test measures a twin flown blind.
+          tg = fb ? (fb.y0 + fb.y1) * 0.5
+            : (g.mode && g.mode.duet) ? g.duetAim(ob, p.y) : gp.y;
         }
       }
       for (const m of g.motes) {
@@ -6802,6 +6807,267 @@
     }
     assert(flips === 0, 'steering never routes through flip() (' + flips + ' flips)');
     g.toMenu();
+    L.Modes.setCurrent('classic');
+  });
+
+  // ---- DUET: the 2026-10 ballot's winner ------------------------------------
+  // Two orbs, one tap, always flipping in opposite directions. The promise on
+  // the ballot was those words; these tests hold the game to them, and to the
+  // one rule that makes a second orb fair: a gate always has a window both fit.
+  function duetGame(w, h) {
+    L.Modes.setCurrent('duet');
+    const g = newGame(w || 390, h || 844);
+    g.start();
+    return g;
+  }
+  // A probe orb at height y, the size of the player, at the player's x.
+  const probeAt = (g, y) => ({ x: g.player.x, y, r: g.player.r });
+
+  test('DUET: the twin is the reflection, and always flips the other way', () => {
+    freshStorage();
+    const g = duetGame();
+    let checked = 0;
+    for (let i = 0; i < 240; i++) {
+      g.obstacles.length = 0; g.traps.length = 0;
+      if (i % 17 === 0) {
+        const before = g.player.dir;
+        g.flip();
+        assert(g.player.dir === -before, 'the tap flipped the player');
+      }
+      g.update(1 / 60);
+      const p = g.player, t = g.twin;
+      assert(!!t, 'DUET has a twin on frame ' + i);
+      assert(Math.abs(t.y - (g.playTop + g.playBottom - p.y)) < 1e-6,
+        'frame ' + i + ': twin at ' + t.y.toFixed(2) + ' is the mirror of ' + p.y.toFixed(2));
+      eq(t.dir, -p.dir, 'frame ' + i + ': the twin falls the other way');
+      eq(t.x, p.x, 'side by side');
+      eq(t.r, p.r, 'the same size');
+      checked++;
+    }
+    eq(checked, 240, 'every frame checked');
+    g.toMenu();
+    eq(g.twin, null, 'leaving the run drops the twin');
+    // and no other mode grows one
+    for (const m of L.Modes.MODES) {
+      if (m.id === 'duet') { assert(!!m.duet, 'DUET declares itself'); continue; }
+      assert(!m.duet, m.id + ' does not read the duet flag');
+      L.Modes.setCurrent(m.id);
+      const o = newGame(390, 844);
+      o.start();
+      for (let i = 0; i < 5; i++) o.update(1 / 60);
+      eq(o.twin, null, m.id + ' has no twin');
+      o.toMenu();
+    }
+    L.Modes.setCurrent('classic');
+  });
+
+  test('DUET: every gate leaves a window both orbs fit through, and asks you to read it', () => {
+    // The fairness argument in Game.layoutDuet, measured on real gates at two
+    // screen sizes and across the whole difficulty ramp.
+    freshStorage();
+    let gates = 0, misleading = 0;
+    for (const [w, h] of [[390, 844], [900, 1600]]) {
+      const g = duetGame(w, h);
+      const rr = g.player.r * 0.82;
+      for (const t of [0, 15, 40, 90, 300, 900]) {
+        g.elapsed = t;
+        for (let k = 0; k < 60; k++) {
+          g.obstacles.length = 0;
+          g.spawnObstacle();
+          const ob = g.obstacles[0];
+          ob.x = g.player.x - ob.w * 0.5;          // squarely on the orbs
+          gates++;
+          eq(ob.kind, 'normal', 'DUET gates are plain (t=' + t + ')');
+          eq(ob.gaps.length, 2, 'two openings, always');
+          const [a, b] = ob.gaps;
+          assert(a.y + a.h * 0.5 <= b.y - b.h * 0.5 + 1e-6, 'openings sorted and apart (t=' + t + ')');
+          // the degenerate line: both orbs parked on the walls. Classic's 2% lip
+          // stops one orb doing it; here an opening that reached the wall would
+          // let the PAIR through every gate on that side.
+          const lip = g.mode.duet.lip * g.playH;
+          assert(a.y - a.h * 0.5 >= g.playTop + lip - 1e-6 && b.y + b.h * 0.5 <= g.playBottom - lip + 1e-6,
+            'no opening reaches a wall (t=' + t + ')');
+          assert(g.hitObstacle(probeAt(g, g.playTop + g.player.r), ob)
+            || g.hitObstacle(probeAt(g, g.playBottom - g.player.r), ob),
+            'an orb parked on a wall does not get through (t=' + t + ')');
+          // the shared window: duetWin around baseGapY, minus the forgiving radius
+          const half = ob.duetWin * 0.5;
+          assert(half * 2 > g.player.r * 2.2, 'the window fits the orb');
+          for (let s = 0; s <= 10; s++) {
+            const y = ob.baseGapY - half + rr + 0.5 + (2 * half - 2 * rr - 1) * s / 10;
+            const my = g.playTop + g.playBottom - y;
+            assert(!g.hitObstacle(probeAt(g, y), ob) && !g.hitObstacle(probeAt(g, my), ob),
+              w + 'x' + h + ' t=' + t + ': both orbs clear at ' + y.toFixed(1));
+          }
+          // ...and somewhere inside an opening, the twin is NOT clear. That is
+          // the read the mode asks for; a gate where every open pixel is safe
+          // for both would make the twin decoration.
+          let lie = false;
+          for (const gp of ob.gaps) {
+            for (let s = 0; s <= 20 && !lie; s++) {
+              const y = gp.y - gp.h * 0.5 + rr + 0.5 + Math.max(0, gp.h - 2 * rr - 1) * s / 20;
+              if (gp.h < 2 * rr + 1) break;
+              const my = g.playTop + g.playBottom - y;
+              if (!g.hitObstacle(probeAt(g, y), ob) && g.hitObstacle(probeAt(g, my), ob)) lie = true;
+            }
+          }
+          if (lie) misleading++;
+        }
+      }
+      g.toMenu();
+    }
+    assert(misleading > gates * 0.5,
+      'most gates have open space that is unsafe for the twin (' + misleading + ' of ' + gates + ')');
+    L.Modes.setCurrent('classic');
+  });
+
+  test('DUET: the twin can die on its own', () => {
+    freshStorage();
+    const g = duetGame();
+    g.obstacles.length = 0; g.traps.length = 0; g.motes.length = 0; g.powers.length = 0;
+    g.invuln = 0; g.shield = false;
+    // One frame first: updatePlay settles p.r onto baseR, and a height found
+    // with the pre-frame radius can sit on the very edge of a bar.
+    g.update(1 / 60);
+    g.obstacles.length = 0; g.motes.length = 0; g.powers.length = 0;
+    // find a gate with a height that is clear for the player and not for the
+    // twin -- by a margin, so a sub-pixel of motion cannot change the answer
+    const deep = (y) => ({ x: g.player.x, y, r: g.player.r * 0.4 });
+    let found = null;
+    for (let k = 0; k < 200 && !found; k++) {
+      g.obstacles.length = 0;
+      g.spawnObstacle();
+      const ob = g.obstacles[0];
+      ob.x = g.player.x - ob.w * 0.5;
+      for (let y = g.playTop + g.player.r * 2; y < g.playBottom - g.player.r * 2; y += 2) {
+        const my = g.playTop + g.playBottom - y;
+        if (!g.hitObstacle(probeAt(g, y - 3), ob) && !g.hitObstacle(probeAt(g, y + 3), ob)
+          && g.hitObstacle(deep(my), ob)) {
+          found = { ob, y }; break;
+        }
+      }
+    }
+    assert(!!found, 'a gate exists where only the player is clear');
+    g.player.y = found.y; g.player.vy = 0;
+    assert(!g.hitObstacle(g.player, found.ob), 'the player alone would be clear');
+    // freeze the world for one frame so the gate is exactly where it was tested
+    Object.defineProperty(g, 'scrollSpeed', { get: () => 0, configurable: true });
+    g.update(1 / 600);
+    eq(g.state, 'dead', 'the twin hit a bar and the run ended');
+    delete g.scrollSpeed;
+    g.toMenu();
+    L.Modes.setCurrent('classic');
+  });
+
+  test('DUET: rewards sit where both orbs can take them, and nothing else can lie', () => {
+    freshStorage();
+    const g = duetGame();
+    // gate rewards ride the shared window
+    let rewards = 0;
+    for (let k = 0; k < 120; k++) {
+      g.obstacles.length = 0; g.motes.length = 0; g.powers.length = 0;
+      g.elapsed = 10 + k;
+      g.spawnObstacle();
+      const ob = g.obstacles[0];
+      for (const m of [...g.motes, ...g.powers]) {
+        rewards++;
+        eq(m.gap, null, 'a gate reward is not tied to one opening');
+        assert(Math.abs(m.y - ob.baseGapY) < 1e-6, 'it sits in the window');
+      }
+    }
+    assert(rewards > 60, 'gates carried rewards (' + rewards + ')');
+    // free motes beside a gate are clear for the twin too
+    let free = 0;
+    for (let k = 0; k < 600; k++) {
+      g.obstacles.length = 0; g.motes.length = 0;
+      g.spawnObstacle();
+      const ob = g.obstacles[0];
+      ob.x = g.W + g.obstacleW - ob.w * 0.5 - g.maxR;   // straddling the free-mote line
+      g.spawnFreeMote();
+      for (const m of g.motes) {
+        if (m.ob) continue;
+        if (m.x + m.r < ob.x || m.x - m.r > ob.x + ob.w) continue;
+        free++;
+        const at = (y) => ob.gaps.some((gp) => y > gp.y - gp.h * 0.5 && y < gp.y + gp.h * 0.5);
+        assert(at(m.y) && at(g.playTop + g.playBottom - m.y), 'a free mote by a gate is clear for both orbs');
+      }
+    }
+    assert(free > 0, 'some free motes landed beside a gate (' + free + ')');
+    // a haunted world still has no traps in DUET, and the tide holds still
+    L.Cosmetics.setPreview('hallowmere');
+    g.resolveMode();
+    g.elapsed = 120;
+    eq(g.trapsOn, false, 'no traps in DUET, even on a haunted world');
+    L.Cosmetics.setPreview(null);
+    g.world = { tide: { speed: 1, amp: 0.1 } };
+    g.obstacles.length = 0; g.spawnObstacle();
+    const ob = g.obstacles[0], before = ob.gaps.map((x) => x.y);
+    g.elapsed = 1.3; g.applyTide(ob);
+    eq(ob.gaps.map((x) => x.y).join(), before.join(), 'the tide does not move a DUET gate');
+    g.toMenu();
+    L.Modes.setCurrent('classic');
+  });
+
+  test('DUET: it plays, both orbs are drawn, and the daily never draws it', () => {
+    freshStorage();
+    const g = duetGame(390, 844);
+    const t = autoplay(g, 60 * 90);
+    assert(t > 25, 'the autopilot survives DUET for a while (' + t.toFixed(1) + 's)');
+    g.toMenu();
+    // ...and the twin is not decoration. The same autopilot, aiming at the
+    // middle of the nearest opening as if the twin did not exist, has to die.
+    // Measured on 2026-11-29: 8 of 8 such runs died at 4-30s, while the first
+    // layout (B drawn as A's reflection, a little wider) let 8 of 8 reach the cap.
+    const G0 = newGame(390, 844);
+    const blindDeaths = [];
+    for (let k = 0; k < 5; k++) {
+      L.Modes.setCurrent('duet');
+      G0.start();
+      const sign = (x) => (x < 0 ? -1 : x > 0 ? 1 : 0);
+      const Gv = (2 * G0.playH) / (G0.CROSS_TIME * G0.CROSS_TIME);
+      let s = 0, last = -1;
+      for (let i = 0; i < 60 * 90 && G0.state === 'play'; i++) {
+        s += 1 / 60;
+        const p = G0.player;
+        let tg = G0.playTop + G0.playH * 0.5, bd = 1e9;
+        for (const ob of G0.obstacles) {
+          const dx = ob.x + ob.w - p.x;
+          if (dx > -4 && dx < bd) {
+            bd = dx;
+            tg = ob.gaps.filter((x) => x.h > 0).reduce((a, b) => (Math.abs(b.y - p.y) < Math.abs(a.y - p.y) ? b : a)).y;
+          }
+        }
+        const err = tg - p.y, brake = (p.vy * p.vy) / (2 * Gv);
+        const dd = (Math.abs(err) < 3 && Math.abs(p.vy) < 50) ? p.dir
+          : (sign(p.vy) === sign(err) && Math.abs(err) <= brake) ? -sign(p.vy) : sign(err);
+        if (dd !== 0 && dd !== p.dir && (s - last) >= 0.045) { G0.flip(); last = s; }
+        G0.update(1 / 60);
+      }
+      if (G0.state !== 'play') blindDeaths.push(+s.toFixed(1));
+      G0.toMenu();
+    }
+    assert(blindDeaths.length >= 4,
+      'flying the openings and ignoring the twin dies (' + blindDeaths.length + ' of 5 died within 90s: ' + blindDeaths.join(', ') + ')');
+    for (const [id, want] of [['duet', 2], ['classic', 1]]) {
+      L.Modes.setCurrent(id);
+      const r = newGame(390, 844);
+      r.start();
+      for (let i = 0; i < 3; i++) r.update(1 / 60);
+      let n = 0;
+      const real = r.drawPlayer.bind(r);
+      r.drawPlayer = (ctx) => { n++; real(ctx); };
+      r.render();
+      eq(n, want, id + ' draws ' + want + ' orb(s)');
+      r.toMenu();
+    }
+    if (L.Daily && L.Daily.MODES) assert(L.Daily.MODES.indexOf('duet') < 0, 'the daily never draws DUET');
+    for (const lang of ['en', 'tr', 'es', 'zh']) {
+      L.i18n.set(lang);
+      for (const k of ['mode_duet', 'moded_duet', 'modet_duet', 'tutm_duet_t', 'tutm_duet_h']) {
+        assert(L.i18n.t(k) !== k, lang + ': ' + k + ' is translated');
+      }
+    }
+    L.i18n.set('en');
     L.Modes.setCurrent('classic');
   });
 

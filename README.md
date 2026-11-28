@@ -90,7 +90,7 @@ stories. Stories create shares.
   **flavour line** with its own dry sense of humour, and the shop previews
   **animate** — trails stream, beat and ripple the way they really do, and
   colour-cycling skins actually cycle instead of sitting there as a flat swatch.
-- 🎮 **Fourteen game modes**, each testing a different part of the same skill —
+- 🎮 **Fifteen game modes**, each testing a different part of the same skill —
   **Classic** (the baseline everything is measured against), **Vortex** (the world
   leans and turns as you fly), **Mirror** (everything runs the other way),
   **Sprint** (full speed from the first frame), **Blackout** (light arrives in
@@ -99,8 +99,10 @@ stories. Stories create shares.
   recorded), **Abandon Hope** (you only see a gate when it is nearly on you),
   **Glutton** (every mote makes you bigger), **Rubber** (the walls throw you
   back), **Brittle** (smash the fault beside each gap), **Aloft** (altitude is
-  the throttle), **Hold** (slide a finger and steer by hand) and **Pacer** (one
-  course all week, with your best run on it flying beside you as a ghost). Each
+  the throttle), **Hold** (slide a finger and steer by hand), **Pacer** (one
+  course all week, with your best run on it flying beside you as a ghost) and
+  **Duet** (two orbs, one tap, always flipping in opposite directions — the
+  players picked it in the October 2026 vote). Each
   keeps **its own record**, because a Sprint score and a Precision score answer
   different questions. Harder modes pay more shards; Zen pays none, since a mode
   with no failure state would otherwise be an infinite faucet. The tutorial
@@ -219,7 +221,7 @@ Lumen/
 │   ├── iap.js          # real-money provider seam (no SDK ships)
 │   ├── voice.js        # one-word speech commands
 │   ├── cheats.js       # dev-only cheats (inert on a public origin)
-│   ├── modes.js        # the fourteen game modes
+│   ├── modes.js        # the fifteen game modes
 │   ├── missions.js     # rotating missions + daily challenge logic
 │   ├── scores.js       # local top-10 leaderboard
 │   ├── leaderboard.js  # optional online board client
