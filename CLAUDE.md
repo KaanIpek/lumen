@@ -29,15 +29,21 @@ a state, and state expires.**
   something else, which is the owner's call). Then read
   `poll_tally?poll_id=eq.2026-10` and do task 1 below.
 - **The live game had been saying "The winner is being built" since 1 Nov.**
-  Fixed locally (not pushed): a closed ballot now takes itself down
+  Fixed in `70759d8`: a closed ballot now takes itself down
   `Poll.STALE_DAYS` (7) days after `closes` — button, screen and offer all go,
   and a new ballot id brings them back. Test: "a closed ballot takes itself down
   after the grace window"; mutation-checked (removing `!this.stale` fails it).
-- **The asset stamp had not moved since 5 Sep** (`260905010607`), and scripts
-  are served cache-first by `?v=` URL. Earlier releases reached returning PWA
-  players only because each one also edited `sw.js`. A change that does not
-  touch `sw.js` never reaches them without `node tools/bump-version.js`. Bumped
-  to `261116201601` in the same local commit.
+  **Pushed 2026-11-28, Pages run 46138802316 green**; measured on the live
+  site at 390×844: `Poll.stale` true, no NEXT UPDATE button. **Web only** —
+  the iOS/Android apps bundle `config.js` + `js/` and keep the stale ballot
+  until the next binary.
+- **The committed `?v=` stamp means nothing for the live site.** The `pages`
+  workflow runs `tools/bump-version.js` on every deploy (live stamp after this
+  push: `261128111257`), so a stale stamp in the repo never strands players.
+  (On 16 Nov this file claimed otherwise from the repo copy alone; the local
+  bump in `70759d8` was harmless but unnecessary.)
+- Still NXDOMAIN on **2026-11-28**. The daily-reward button stays on the menu
+  (`Perks.enabled` is config-only) but fails honestly as `offline`.
 - Tests **347/347** in headless Chrome at 1280×900 (external requests blocked);
   `tools/build-web.js` and `mobile/sync-web.js` pass. Codex's earlier pass the
   same day: Android `cap sync` OK (9 plugins), two `node_modules` junctions
@@ -66,8 +72,8 @@ a state, and state expires.**
 
 ## Next tasks, in order
 
-0. **Push the local stale-ballot commit** (owner's go-ahead; a push to `main`
-   deploys Pages). Web only — the mobile apps pick it up with the next binary.
+0. **Owner: restore the Supabase project** — on 28 Nov the owner could not get
+   into Supabase. Until then every online feature is down on every platform.
 1. **The 2026-10 ballot closed on 31 Oct — blocked on the backend (see the
    2026-11-16 block).** Once the project is restored: read
    `poll_tally?poll_id=eq.2026-10`, build the winner, open the next ballot and set
