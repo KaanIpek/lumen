@@ -8,13 +8,50 @@ dependencies**, PWA, wrapped for iOS/Android with Capacitor.
 - Package: `com.rldgames.lumen` (Android) / bundle `com.lumen.game` (iOS) · Play app `4973199188286450484` · ASC app `6797276640`
 
 State below was measured on **2026-10-01**, not assumed, except the
-**2026-11-16** block, which supersedes it where they disagree. Anything marked
-*last known* was not re-checked; verify before acting on it. **This file records
-a state, and state expires.**
+**2026-11-29** and **2026-11-16** blocks, which supersede it (newest first)
+where they disagree. Anything marked *last known* was not re-checked; verify
+before acting on it. **This file records a state, and state expires.**
 
 ---
 
+## 2026-11-29 — backend back, DUET built, December ballot open (web only)
+
+- **Supabase is back.** `tkmrtcqbqvksiuhzlgqe.supabase.co` resolved again on
+  29 Nov; for a few minutes keyed requests answered 521 (restore in progress),
+  then 200. The data survived. A **free-plan project pauses again after a
+  week without traffic** — if the host goes NXDOMAIN again, it is the same
+  thing, and the owner restores it the same way.
+- **The 2026-10 tally: Duet 2, Mirrorworld 1, Aurora set 0** (`poll_tally`,
+  read 29 Nov). Duet won, honestly; the screen says "From the last ballot:
+  Duet is now in the game."
+- **DUET built** (`c5cd640`), the 15th mode: two orbs, one tap, always
+  flipping in opposite directions. The twin is the player's reflection
+  (`Game.syncTwin`); each gate has an opening per orb, and the mirror of the
+  twin's sits 45–60% of an opening off the player's, so the band both fit is
+  where the two agree (`Game.layoutDuet`). **The first layout was decoration**:
+  with the twin's opening drawn as the player's reflection, an autopilot that
+  ignored the twin survived 8/8 runs to the cap. With the offset it dies at
+  4–30 s (8/8); one that reads the shared window still reaches the cap.
+  Plain gates only, tide held, traps off (each moves an opening the same way
+  while the twin moves the other). Paid as a reading mode: score 1.3, shards
+  1.1 — a perfect tracker finds plain gates easy, so it must not be the farm.
+- **2026-12 ballot open until 31 Dec**: Mirrorworld (map), Aurora set
+  (cosmetic), Overdrive (mode: each mote speeds the corridor, a broken chain
+  eases it).
+- **Pushed 2026-11-29, Pages run 46194287437 green.** Measured on the live
+  site: 15 modes, `duet` present, ballot `2026-12` open and its tally readable
+  from the live backend (0 votes), a DUET run mirrors and counter-flips.
+  **Web only again** — the apps still carry 1.0.7's config (the 2026-10
+  ballot, no DUET, no stale-ballot guard), and the Play listing still says
+  "14 modes".
+- Tests **352/352** (headless Chrome 1280×900, external requests blocked;
+  launch it with `--autoplay-policy=no-user-gesture-required`, or the first
+  async test — the audio one — waits forever). `window.__RUNNING` names the
+  async test in flight. `tools/build-web.js` and `mobile/sync-web.js` pass.
+
 ## 2026-11-16 — the backend is gone from DNS (measured on the new machine)
+
+*Superseded on 2026-11-29: the project was restored and the tally read.*
 
 - **`tkmrtcqbqvksiuhzlgqe.supabase.co` is NXDOMAIN** — from the local resolver
   *and* from 1.1.1.1. In the same minute Tempo's Supabase host resolved, and
@@ -61,9 +98,9 @@ a state, and state expires.**
 | Play closed testing | 97 (1.0.6) on Alpha |
 | AdMob | Android **linked to the Play listing on 30 Sep** ("Getting ready", a 2–3 day review, then the limit lifts). iOS Ready |
 | Players | ~15 monthly active Android devices, 4 production installs, 13 leaderboard rows ever (the last on 7 Sep). Earnings ≈ $0 |
-| Vote | 2026-10 ballot open until **31 Oct**: Mirrorworld / Aurora set / Duet. Votes reach the database now |
-| Tests | 346, all green (347 on 2026-11-16) |
-| Content | 14 modes, 23 worlds, 16 signatures (derive these, never quote from memory) |
+| Vote | 2026-10 ballot open until **31 Oct**: Mirrorworld / Aurora set / Duet. Votes reach the database now *(closed; Duet won — see 2026-11-29)* |
+| Tests | 346, all green (347 on 2026-11-16, 352 on 2026-11-29) |
+| Content | 14 modes, 23 worlds, 16 signatures (derive these, never quote from memory; 15 modes since DUET on the web) |
 
 `release.json` reads `version 1.0.7, build 98, iosBuild 98, androidBuild 98`, raised on
 1 Oct once both stores were seen serving 98.
@@ -72,15 +109,17 @@ a state, and state expires.**
 
 ## Next tasks, in order
 
-0. **Owner: restore the Supabase project** — on 28 Nov the owner could not get
-   into Supabase. Until then every online feature is down on every platform.
-1. **The 2026-10 ballot closed on 31 Oct — blocked on the backend (see the
-   2026-11-16 block).** Once the project is restored: read
-   `poll_tally?poll_id=eq.2026-10`, build the winner, open the next ballot and set
-   its `last`. If the votes are gone for good, do what September did: pick by
-   hand and let the screen say "from the last ballot", never "the winner". A
-   ballot left to expire tells every player "The winner is being built" — the
-   7-day `STALE_DAYS` window now caps that, it does not replace doing this.
+0. **1.0.8 for the stores** — DUET, the December ballot and the stale-ballot
+   guard are on the web only. A store build needs: `release.json`/version bump,
+   the `mobile` workflow, the owner uploading the Android .aab, and **the
+   owner's explicit yes for an App Store submission of 1.0.8** (the account is
+   under a 4.3 warning). The Play listing's "14 modes" becomes 15 with it.
+   Raise `release.json` only after both stores serve the new build.
+1. **The 2026-12 ballot closes on 31 Dec.** Then: read
+   `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
+   next ballot and set its `last`. If the backend is paused again, the owner
+   restores it first; never pick a winner from a guess. A ballot left to expire
+   says "The winner is being built" for `STALE_DAYS` (7) and then disappears.
 2. **AdMob payout** — identity verification and bank details only open at $10.
    This one is the owner's to do, not ours.
 3. **Play promotional video** — blocked twice over: the field takes a YouTube URL
