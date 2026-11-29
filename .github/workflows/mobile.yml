@@ -209,7 +209,12 @@ jobs:
               # version with no measurable install base left. The library's own
               # minSdk is 23 too, so leaving this at 22 fails the manifest merge
               # rather than shipping a broken build.
-              (r'minSdkVersion = \d+',     'minSdkVersion = 23'),
+              # 24 since 1.0.8: Play automatic protection, now on for this app,
+              # refuses any bundle below 24 at upload ("requires a minimum SDK
+              # version of 24 or higher"). 98 went out at 23 before it was on.
+              # 24 is Android 7.0; it drops only Android 6, whose players keep
+              # 1.0.7.
+              (r'minSdkVersion = \d+',     'minSdkVersion = 24'),
           ])
           patch('build.gradle', [
               (r"com\.android\.tools\.build:gradle:[\d.]+", 'com.android.tools.build:gradle:8.9.1'),
@@ -231,7 +236,7 @@ jobs:
           ])
           PYEOF
           echo '--- what the build will claim ---'
-          grep -E 'compileSdkVersion|targetSdkVersion' variables.gradle
+          grep -E 'minSdkVersion|compileSdkVersion|targetSdkVersion' variables.gradle
           grep -E 'versionCode|versionName' app/build.gradle
 
       # Written INTO mobile/android, which is where the Gradle flag below looks.
