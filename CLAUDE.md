@@ -14,7 +14,16 @@ before acting on it. **This file records a state, and state expires.**
 
 ---
 
-## 2026-11-29 (later) — 1.0.8 staged on both stores, NOT submitted
+## 2026-11-29 (later) — 1.0.8 SUBMITTED to both stores, in review
+
+**Submitted on the owner's yes ("Evet, ikisine de gönder"), 2026-11-29.**
+App Store: `work/submit108.js` (preflight: build 99, notes + preview in all 4
+locales, aborts otherwise) → submission `WAITING_FOR_REVIEW` 11:38 UTC.
+Play: publishing overview, all 13 rows read and ours → "Changes in review";
+managed publishing off, so it goes live on approval. The feed (`release.json`
+builds) is NOT raised yet — see next task 0.
+
+Staging record:
 
 - `d7c6678`: VERSION_NAME and `release.json` version 1.0.8 (builds stay 98).
 - **iOS build 99** (mobile run 46247041069): uploaded, `VALID`, attached to ASC
@@ -35,9 +44,8 @@ before acting on it. **This file records a state, and state expires.**
 - **Play publishing overview holds 13 changes, all ours** (the release + 12
   listing rows). Managed publishing is off, so submitting there = live on
   approval.
-- **Waiting on the owner:** the explicit yes for App Store review of 1.0.8,
-  and the go to send the Play changes. Once both stores serve the builds:
-  `release.json` iosBuild 99, androidBuild 100, build 100.
+- Once both stores serve the builds: `release.json` iosBuild 99,
+  androidBuild 100, build 100.
 
 ## 2026-11-29 — backend back, DUET built, December ballot open (web only)
 
@@ -134,11 +142,12 @@ before acting on it. **This file records a state, and state expires.**
 
 ## Next tasks, in order
 
-0. **1.0.8: submit, then raise the feed** — both stores are staged (see the
-   top block). Needs the owner's explicit yes for App Store review of 1.0.8
-   (the account is under a 4.3 warning; this is an update of an approved app)
-   and the go for Play's publishing overview. After both stores *serve* the
-   new builds: `release.json` iosBuild 99, androidBuild 100, build 100, push.
+0. **1.0.8: raise the feed once both stores serve it** — both are in review
+   since 2026-11-29 (see the top block). Check: ASC `appStoreState`
+   READY_FOR_SALE for 1.0.8, and Play's overview no longer "Changes in
+   review" (version 1.0.8 live on production). Only then: `release.json`
+   iosBuild 99, androidBuild 100, build 100, push. If either store rejects,
+   read the reason before changing anything.
 1. **The 2026-12 ballot closes on 31 Dec.** Then: read
    `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
    next ballot and set its `last`. If the backend is paused again, the owner
