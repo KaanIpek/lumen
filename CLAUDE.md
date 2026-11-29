@@ -14,6 +14,31 @@ before acting on it. **This file records a state, and state expires.**
 
 ---
 
+## 2026-11-29 (later) — 1.0.8 staged on both stores, NOT submitted
+
+- `d7c6678`: VERSION_NAME and `release.json` version 1.0.8 (builds stay 98).
+- **iOS build 99** (mobile run 46247041069): uploaded, `VALID`, attached to ASC
+  version 1.0.8 (`b288447d-53ca-4f62-8940-b93ee80b5752`, PREPARE_FOR_SUBMISSION).
+  whatsNew in en-US/tr/es-ES/zh-Hans (`work/notes-1.0.8.json`), description
+  "15 game modes" + a Duet clause in all four; 16 screenshots and a preview per
+  locale carried over; no open review submission. altool warned 90725: from
+  April 2027 builds need the iOS 27 SDK (Xcode 27).
+- **Android: Play refused 99.** "Play automatic protection requires a minimum
+  SDK version of 24" — that enhancement is now on for the app; 98 went out at
+  23 before it was. `fefcdf4`: minSdk 24 in mobile.yml (drops Android
+  6 only; the review page counts 949 device models, ~6%). **Build 100**
+  (run 46248418369, Android only) uploaded via the bundle library, put in a
+  production release draft with notes for all 6 languages, full rollout.
+  Warnings: those devices, and no deobfuscation file (expected).
+- Play listing: short + full description "15 modes" and a Duet sentence in
+  all 6 languages, saved.
+- **Play publishing overview holds 13 changes, all ours** (the release + 12
+  listing rows). Managed publishing is off, so submitting there = live on
+  approval.
+- **Waiting on the owner:** the explicit yes for App Store review of 1.0.8,
+  and the go to send the Play changes. Once both stores serve the builds:
+  `release.json` iosBuild 99, androidBuild 100, build 100.
+
 ## 2026-11-29 — backend back, DUET built, December ballot open (web only)
 
 - **Supabase is back.** `tkmrtcqbqvksiuhzlgqe.supabase.co` resolved again on
@@ -109,12 +134,11 @@ before acting on it. **This file records a state, and state expires.**
 
 ## Next tasks, in order
 
-0. **1.0.8 for the stores** — DUET, the December ballot and the stale-ballot
-   guard are on the web only. A store build needs: `release.json`/version bump,
-   the `mobile` workflow, the owner uploading the Android .aab, and **the
-   owner's explicit yes for an App Store submission of 1.0.8** (the account is
-   under a 4.3 warning). The Play listing's "14 modes" becomes 15 with it.
-   Raise `release.json` only after both stores serve the new build.
+0. **1.0.8: submit, then raise the feed** — both stores are staged (see the
+   top block). Needs the owner's explicit yes for App Store review of 1.0.8
+   (the account is under a 4.3 warning; this is an update of an approved app)
+   and the go for Play's publishing overview. After both stores *serve* the
+   new builds: `release.json` iosBuild 99, androidBuild 100, build 100, push.
 1. **The 2026-12 ballot closes on 31 Dec.** Then: read
    `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
    next ballot and set its `last`. If the backend is paused again, the owner
