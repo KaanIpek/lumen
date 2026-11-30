@@ -45,6 +45,10 @@ on:
         type: choice
         default: both
         options: [both, android, ios]
+      upload:
+        description: 'Send the iOS build to TestFlight (off = build and check only)'
+        type: boolean
+        default: true
   push:
     tags: ['v*']            # …and automatically for a release tag
 
@@ -388,10 +392,22 @@ jobs:
 
   ios:
     if: github.event_name != 'workflow_dispatch' || inputs.platform != 'android'
-    # macos-latest, not a pinned image. Apple raises the minimum SDK every year
-    # and rejects the upload — not the build — when you fall behind, so pinning
-    # buys reproducibility today and a dead pipeline in twelve months.
-    runs-on: macos-latest
+    # GitHub's Xcode 27 image. macos-latest tops out at Xcode 26.x, and from
+    # November 2026 every upload built with the iOS 26 SDK draws Apple's
+    # ITMS-90725 ("starting April 2027 ... must be built with the iOS 27 SDK"),
+    # one warning mail to the owner per upload - build 99 (1.0.8) was the
+    # first here. "Latest" stopped meaning newest: Apple's new Xcode arrived as
+    # a separate image, not as an update to macos-latest. So this is pinned,
+    # and the pin is the thing to move next autumn. The step below still picks
+    # the newest Xcode the image has.
+    #
+    # Proved 2026-11-30 before it reached main: run 46381932045 (iOS only,
+    # upload off) archived and exported a signed build 101 with DTSDKName
+    # iphoneos27.2, MinimumOSVersion 15.0, Sign in with Apple entitlement
+    # present, LumenAds and LumenStore linked. Nothing else needed changing:
+    # IPHONEOS_DEPLOYMENT_TARGET=15.0 on the archive command line already
+    # lifts every pod past Xcode 27's floor of 15.0.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -1031,8 +1047,11 @@ jobs:
       # Uploading is deliberately a SEPARATE, manual choice. A push that
       # silently ships a build to TestFlight is how the wrong thing reaches
       # testers; download the .ipa, look at it, then run this on purpose.
+      # `inputs.upload != false`, not `inputs.upload`: a boolean input that was
+      # never offered (an older dispatch, a call without it) reads as empty, and
+      # empty is falsy - the old behaviour, upload on every dispatch, is kept.
       - name: Upload to TestFlight
-        if: github.event_name == 'workflow_dispatch' && steps.keys.outputs.signed == 'true'
+        if: github.event_name == 'workflow_dispatch' && steps.keys.outputs.signed == 'true' && inputs.upload != false
         run: |
           xcrun altool --upload-app -f "$RUNNER_TEMP"/export/*.ipa -t ios \
             --apiKey ${{ secrets.ASC_KEY_ID }} --apiIssuer ${{ secrets.ASC_ISSUER_ID }}
@@ -1047,7 +1066,7 @@ jobs:
       # A step a human must remember after every upload is a step that will be
       # forgotten, and this one fails silently. So the workflow does it.
       - name: Hand the build to the internal testers
-        if: github.event_name == 'workflow_dispatch' && steps.keys.outputs.signed == 'true'
+        if: github.event_name == 'workflow_dispatch' && steps.keys.outputs.signed == 'true' && inputs.upload != false
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
