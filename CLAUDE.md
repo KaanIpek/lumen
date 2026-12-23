@@ -28,7 +28,14 @@ Submitted on the owner's yes ("Evet, ikisine gönder").
   were cancelled. The Intel pool answered in about five:
   `gh workflow run mobile.yml -f platform=ios -f ios_runner=macos-26-intel`.
   Price: the ITMS-90725 mail ("iOS 27 SDK from April 2027"), a warning, no error.
-- The Play event is still a draft: it waits for the owner's AI-asset answer.
+- **Play event SUBMITTED**, status "Not started", 27 Dec - 5 Jan. AI declaration:
+  the owner said yes, the image is labelled as made with AI. It can no longer be
+  edited, only cancelled. Its flow has three buttons: "Label assets and submit"
+  only saves the label, then "Submit event", then "Submit" in a dialog. Read the
+  status on `/liveops/overview`, not the button. Click the radio by its LABEL:
+  a coordinate click landed on "Don't label assets" when the page moved.
+- The Play listing text ("24 worlds", 6 languages) is still a draft: its own AI
+  declaration covers other images (feature graphic) and is not answered yet.
 
 ## 2026-12-23 (later) — Christmas takes the whole game; build 104 replaces 102
 
