@@ -34,8 +34,13 @@ Submitted on the owner's yes ("Evet, ikisine gönder").
   only saves the label, then "Submit event", then "Submit" in a dialog. Read the
   status on `/liveops/overview`, not the button. Click the radio by its LABEL:
   a coordinate click landed on "Don't label assets" when the page moved.
-- The Play listing text ("24 worlds", 6 languages) is still a draft: its own AI
-  declaration covers other images (feature graphic) and is not answered yet.
+- **Play listing "24 worlds" sent for review** (12 rows, 6 languages), declared
+  "Don't label assets". Basis: every listing image is a capture of the running
+  game or drawn by our own scripts; the feature graphic is a real captured frame
+  with type over it (`tools/play-feature.py`). No image model made any of them.
+  Google's rule is per asset, "in scope for the regulations". The test is how
+  the image was MADE, never whether anyone could tell. An image that does come
+  out of an image model gets the label.
 
 ## 2026-12-23 (later) — Christmas takes the whole game; build 104 replaces 102
 
