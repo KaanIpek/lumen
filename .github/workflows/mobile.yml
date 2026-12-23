@@ -50,10 +50,10 @@ on:
         type: boolean
         default: true
       ios_runner:
-        description: 'Mac to build on (macos-latest = when xcode-27 has no free machine)'
+        description: 'Mac to build on (macos-26-intel = when the arm64 pools have no free machine)'
         type: choice
         default: xcode-27
-        options: [xcode-27, macos-latest]
+        options: [xcode-27, macos-latest, macos-26-intel]
   push:
     tags: ['v*']            # …and automatically for a release tag
 
@@ -67,7 +67,7 @@ on:
 concurrency:
   # The fallback Mac gets its own lane: its whole purpose is to run while the
   # usual one is still waiting for a machine.
-  group: mobile${{ inputs.ios_runner == 'macos-latest' && '-fallback' || '' }}
+  group: mobile${{ startsWith(inputs.ios_runner, 'macos-') && '-fallback' || '' }}
   cancel-in-progress: false
 
 # ONE version number, for both stores.
@@ -416,9 +416,11 @@ jobs:
     # lifts every pod past Xcode 27's floor of 15.0.
     #
     # 2026-12-23: the xcode-27 pool had no free machine for 15 minutes and the
-    # job was cancelled, twice in one day. `-f ios_runner=macos-latest` is the
-    # way round it: an older SDK, accepted until April 2027, at the price of
-    # that one warning mail.
+    # job was cancelled, three times in one day. macos-latest starved with it:
+    # both are arm64 and GitHub said "capacity constraints ... macOS arm64".
+    # `-f ios_runner=macos-26-intel` is a different, also free, pool. It has an
+    # older SDK (26.x), accepted until April 2027, at the price of that one
+    # warning mail. Never pick a `-large` label: those are billed.
     runs-on: ${{ inputs.ios_runner || 'xcode-27' }}
     steps:
       - uses: actions/checkout@v4
