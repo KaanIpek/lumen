@@ -14,6 +14,32 @@ before acting on it. **This file records a state, and state expires.**
 
 ---
 
+## 2026-12-23 (later) — Christmas takes the whole game; build 104 replaces 102
+
+The owner's verdict on the first Yuletide was "not much changed", and it was
+right: one more background. `26c27ef` + `0ef4350` put it in what you touch.
+All of it lives in **`js/festive.js`** (read its header first).
+
+- YULETIDE paints its own bars (candy canes, stacked presents), garland, snow
+  bank, aurora + sleigh in flow (`flowHue` on the map, instead of violet), and
+  each bauble plays the next phrase of a carol (`Festive.sing`; the written lead
+  stands down via `leadBy: 'motes'`). In season any world gets the Santa hat,
+  wrapped bounties and confetti.
+- **Santa's sack**: `lumen_gifts`, goals 3/8/15/24 -> trail `fairylights`, orbs
+  `snowman`, `prancer`, `kringle`. Catalogue field `gifts: n`, no price, no
+  deadline (YULETIDE drops presents all year). Now **38 orbs, 22 trails**.
+- `html.xmas` (set by `UI.refreshSeason`) dresses the menu and game-over panel.
+  `UI.arriveSeason` moves a player still on the DEFAULT world to YULETIDE once
+  per Christmas (`lumen_xmas`); a chosen world is never replaced.
+- High contrast / colour-vision presets keep the plain bar. A pixel test proves
+  nothing is painted inside an opening and that no bar has a hole.
+- Do not name the reindeer after the famous red-nosed one: that is a trademark.
+- Suite **362/362**. Frame cost level with the other worlds (~3 ms, dpr 2).
+- **Build 104** (mobile run 51295904576) replaces 102 on both stores. 103 was
+  cancelled for a Turkish word. Notes: `work/notes-1.0.9.json`; submit script
+  `work/submit109.js` (aborts unless build 104 is attached). Event text and art
+  on both stores were redone. **Nothing is submitted**: owner's yes needed.
+
 ## 2026-12-23 — YULETIDE on the web, 1.0.9 staged for the App Store
 
 - **1.0.8 is live on both stores** (READY_FOR_SALE, lookup 1.0.8 released
@@ -179,7 +205,7 @@ Staging record:
 ## Next tasks, in order
 
 0. **1.0.9: finish and submit on the owner's yes.** Then raise `release.json`
-   (iosBuild 102, androidBuild 102, build 102) only once each store is seen
+   (iosBuild 104, androidBuild 104, build 104) only once each store is seen
    serving it, and submit the in-app event once iOS 1.0.9 is live.
 1. **The 2026-12 ballot closes on 31 Dec.** Then: read
    `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
