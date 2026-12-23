@@ -323,6 +323,25 @@
       scene: 'murmurfen', live: 'murmurfen', gateCap: 'cattail', dustMode: 'murmur',
       sky: [[0, 214, 26, 27], [0.24, 224, 32, 21], [0.40, 26, 30, 16],
             [0.58, 238, 40, 9], [1, 244, 44, 4]] },
+
+    // A village under snow on the longest night, and a gift: it costs nothing,
+    // for everyone, for good. A Christmas world behind a price would be a
+    // Christmas world most players only ever see on a card, and one that was
+    // free for a week and then sold would break the promise the seasons make
+    // (see SEASONS: nothing here can be missed).
+    //
+    // Free does not mean better. The corridor runs slower, and the openings are
+    // tighter to pay for it: the same trade as every other world.
+    //
+    // gate 356 is candy-cane red. The gap between saltglare's 342 and
+    // lanternmoon's 6 is too narrow for hue alone, so the striped cap does the
+    // separating. It clears the three world-spawned power hues and the gold.
+    { id: 'yuletide',  shards: 0, tier: 'free', bg: 222, bg2: 230, neb: [214, 200], dust: 206, wall: 158,
+      gate: 356, gateSat: 84, gateLight: 62, nebA: 0.35,
+      trait: 'stately', speed: 0.92, gap: 0.96,
+      scene: 'yuletide', live: 'yuletide', gateCap: 'candycane', moteSkin: 'bauble', dustMode: 'snow',
+      sky: [[0, 226, 52, 17], [0.22, 220, 50, 22], [0.40, 212, 44, 19],
+            [0.60, 226, 46, 10], [1, 230, 48, 6]] },
   ];
 
   const DEFAULTS = { skin: 'ion', trail: 'dust', map: 'deepfield' };
@@ -710,7 +729,8 @@
     SEASONS: [
       // [map, fromMonth, fromDay, toMonth, toDay] — inclusive, local dates
       { map: 'hallowmere', from: [10, 24], to: [11, 2] },   // Halloween
-      { map: 'hoarfrost', from: [12, 15], to: [1, 5] },     // deep midwinter, wraps the year
+      { map: 'yuletide', from: [12, 15], to: [1, 5] },      // Christmas and new year, wraps the year
+      { map: 'hoarfrost', from: [1, 6], to: [1, 31] },      // the deep cold after it
       { map: 'weave', from: [3, 17], to: [3, 24] },         // the equinox
     ],
 

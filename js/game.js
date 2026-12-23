@@ -625,6 +625,186 @@
   // frame, which is the whole trick — the rooftop cat and the blossom trees are
   // as cheap as the gradient they sit on.
   const SCENES = {
+    // YULETIDE: a village under snow. A big low moon, two ridges of firs, a row
+    // of cottages with lit windows, and one tall tree in the square with its
+    // lights on. Everything bright sits below 0.80h or up beside the moon; the
+    // band the orb flies through stays plain night.
+    yuletide(x, w, h) {
+      const u = Math.min(w, h * 0.62);          // a phone-shaped unit, so a tablet
+                                                // gets more village, not a fatter one
+      // The moon the sleigh crosses (see LIVE.yuletide). Right of centre and
+      // under the combo meter on purpose: the orb flies at 0.30w, and the first
+      // draft hung the moon there, so a cyan orb at the top of the corridor was
+      // drawn over the palest thing in the picture and all but vanished.
+      const mx = w * 0.77, my = h * 0.265, mr = h * 0.070;
+      const halo = x.createRadialGradient(mx, my, mr * 0.6, mx, my, mr * 3.4);
+      halo.addColorStop(0, 'hsla(210 70% 88% / 0.34)');
+      halo.addColorStop(1, 'hsla(210 70% 88% / 0)');
+      x.fillStyle = halo;
+      x.beginPath(); x.arc(mx, my, mr * 3.4, 0, TAU); x.fill();
+      const disc = x.createRadialGradient(mx - mr * 0.3, my - mr * 0.3, mr * 0.1, mx, my, mr);
+      disc.addColorStop(0, 'hsl(48 45% 93%)');
+      disc.addColorStop(1, 'hsl(212 36% 80%)');
+      x.fillStyle = disc;
+      x.beginPath(); x.arc(mx, my, mr, 0, TAU); x.fill();
+      x.fillStyle = 'hsla(214 28% 62% / 0.35)';
+      for (const c of [[-0.34, 0.10, 0.20], [0.22, -0.32, 0.13], [0.30, 0.34, 0.17], [-0.06, 0.52, 0.10]]) {
+        x.beginPath(); x.arc(mx + mr * c[0], my + mr * c[1], mr * c[2], 0, TAU); x.fill();
+      }
+
+      const rnd = mulberry32(0x2412);
+      // a few fixed stars, small and only in the top quarter
+      for (let i = 0; i < 46; i++) {
+        const sx = rnd() * w, sy = rnd() * h * 0.30, sr = 0.4 + rnd() * 0.7;
+        const near = Math.hypot(sx - mx, sy - my) < mr * 1.6;
+        const a = 0.25 + rnd() * 0.45;
+        if (near) continue;
+        x.fillStyle = `hsla(210 60% 92% / ${a.toFixed(2)})`;
+        x.beginPath(); x.arc(sx, sy, sr, 0, TAU); x.fill();
+      }
+
+      // One fir: three stacked skirts with snow lying along each edge.
+      const fir = (cx, base, fh, body, snow) => {
+        const fw = fh * 0.46;
+        for (let i = 0; i < 3; i++) {
+          const t0 = base - fh * (0.30 + 0.24 * i) - fh * 0.22;
+          const b0 = base - fh * (0.08 + 0.24 * i);
+          const hw = fw * (0.50 - 0.13 * i);
+          x.fillStyle = body;
+          x.beginPath();
+          x.moveTo(cx, t0);
+          x.lineTo(cx + hw, b0);
+          x.quadraticCurveTo(cx, b0 + fh * 0.035, cx - hw, b0);
+          x.closePath(); x.fill();
+          if (snow) {
+            x.strokeStyle = snow; x.lineWidth = Math.max(0.8, fh * 0.018); x.lineCap = 'round';
+            x.beginPath(); x.moveTo(cx - hw * 0.08, t0 + (b0 - t0) * 0.08);
+            x.lineTo(cx - hw * 0.86, b0 - (b0 - t0) * 0.10); x.stroke();
+          }
+        }
+      };
+      // A rolling snow line, deterministic. `amp` and `k` give each ridge its own.
+      const ridge = (y0, amp, k, ph) => (px) => y0 + Math.sin(px / u * k + ph) * amp + Math.sin(px / u * k * 2.3 + ph * 2) * amp * 0.4;
+      const fillRidge = (f, col) => {
+        x.fillStyle = col;
+        x.beginPath(); x.moveTo(0, h); x.lineTo(0, f(0));
+        for (let px = 0; px <= w + 4; px += 4) x.lineTo(px, f(px));
+        x.lineTo(w, h); x.closePath(); x.fill();
+      };
+
+      // the far ridge: dim, with small dark firs along it
+      const far = ridge(h * 0.815, h * 0.012, 5, 0.6);
+      for (let px = -4; px < w + 8;) {
+        const fh = h * (0.030 + rnd() * 0.030);
+        fir(px, far(px) + 3, fh, 'hsl(222 40% 11%)', null);
+        px += fh * (0.34 + rnd() * 0.30);
+      }
+      fillRidge(far, 'hsl(218 34% 21%)');
+
+      // the village street
+      const mid = ridge(h * 0.878, h * 0.008, 4, 2.1);
+      const house = (cx, hw, wallH, roofH, lit, chim) => {
+        const by = mid(cx) + h * 0.010, ty = by - wallH;
+        if (chim) {
+          x.fillStyle = 'hsl(224 32% 10%)';
+          x.fillRect(cx + hw * 0.22, ty - roofH * 0.95, hw * 0.16, roofH * 0.7);
+          x.fillStyle = 'hsl(212 40% 74%)';
+          x.fillRect(cx + hw * 0.20, ty - roofH * 0.99, hw * 0.20, Math.max(1, roofH * 0.09));
+        }
+        x.fillStyle = 'hsl(222 34% 10%)';
+        x.fillRect(cx - hw * 0.5, ty, hw, wallH + 2);
+        // the roof is a slab of snow with a shaded underside
+        x.fillStyle = 'hsl(214 38% 66%)';
+        x.beginPath();
+        x.moveTo(cx - hw * 0.62, ty + 1);
+        x.lineTo(cx, ty - roofH);
+        x.lineTo(cx + hw * 0.62, ty + 1);
+        x.closePath(); x.fill();
+        x.fillStyle = 'hsl(218 32% 42%)';
+        x.beginPath();
+        x.moveTo(cx, ty - roofH);
+        x.lineTo(cx + hw * 0.62, ty + 1);
+        x.lineTo(cx + hw * 0.10, ty + 1);
+        x.closePath(); x.fill();
+        // warm windows, each with a small spill of light on the snow below
+        const ws = Math.max(1.6, hw * 0.15);
+        for (const k of lit) {
+          const wx = cx + hw * k, wy = ty + wallH * 0.30;
+          const g = x.createRadialGradient(wx, wy + ws * 0.5, 0, wx, wy + ws * 0.5, ws * 3);
+          g.addColorStop(0, 'hsla(34 95% 60% / 0.38)');
+          g.addColorStop(1, 'hsla(34 95% 60% / 0)');
+          x.fillStyle = g;
+          x.beginPath(); x.arc(wx, wy + ws * 0.5, ws * 3, 0, TAU); x.fill();
+          x.fillStyle = 'hsl(36 96% 66%)';
+          x.fillRect(wx - ws * 0.5, wy, ws, ws * 1.15);
+          x.fillStyle = 'hsl(222 34% 10%)';
+          x.fillRect(wx - ws * 0.06, wy, Math.max(0.6, ws * 0.12), ws * 1.15);
+        }
+      };
+      // cottages repeat along the width, so a wide glass has a longer street
+      const street = [
+        [0.10, 0.17, 0.030, 0.034, [-0.24, 0.20], true],
+        [0.30, 0.13, 0.024, 0.028, [0.0], false],
+        [0.92, 0.19, 0.033, 0.036, [-0.26, 0.02, 0.28], true],
+      ];
+      for (let ox = 0; ox < w; ox += u) {
+        for (const s of street) house(ox + u * s[0], u * s[1], h * s[2], h * s[3], s[4], s[5]);
+      }
+      fillRidge(mid, 'hsl(214 32% 33%)');
+
+      // the tree in the square: 0.64 across, clear of the orb's own column
+      const tx = w > u ? w * 0.56 : w * 0.64, tb = h * 0.925, th = h * 0.150;
+      const glow = x.createRadialGradient(tx, tb - th * 0.45, 0, tx, tb - th * 0.45, th * 0.85);
+      glow.addColorStop(0, 'hsla(40 90% 62% / 0.26)');
+      glow.addColorStop(1, 'hsla(40 90% 62% / 0)');
+      x.fillStyle = glow;
+      x.beginPath(); x.arc(tx, tb - th * 0.45, th * 0.85, 0, TAU); x.fill();
+      x.fillStyle = 'hsl(24 36% 16%)';
+      x.fillRect(tx - th * 0.030, tb - th * 0.10, th * 0.06, th * 0.13);
+      fir(tx, tb, th, 'hsl(158 46% 17%)', 'hsla(206 46% 84% / 0.75)');
+      // lights: strings that sag across each skirt
+      const bulbs = [44, 2, 150, 206, 320];
+      let bi = 0;
+      for (let i = 0; i < 3; i++) {
+        const t0 = tb - th * (0.52 + 0.24 * i), b0 = tb - th * (0.08 + 0.24 * i);
+        const hw = th * 0.46 * (0.50 - 0.13 * i);
+        for (let k = 0; k < 2; k++) {
+          const f = 0.52 + 0.36 * k, y = t0 + (b0 - t0) * f, span = hw * f * 0.84;
+          const n = 5 - i;
+          for (let j = 0; j < n; j++) {
+            const q = n === 1 ? 0 : (j / (n - 1)) * 2 - 1;
+            const lx = tx + q * span, ly = y + (1 - q * q) * th * 0.022;
+            const hue = bulbs[bi++ % bulbs.length];
+            x.fillStyle = `hsla(${hue} 95% 64% / 0.30)`;
+            x.beginPath(); x.arc(lx, ly, th * 0.030, 0, TAU); x.fill();
+            x.fillStyle = `hsl(${hue} 95% 72%)`;
+            x.beginPath(); x.arc(lx, ly, Math.max(0.9, th * 0.0125), 0, TAU); x.fill();
+          }
+        }
+      }
+      // the star on top, five points
+      const sy = tb - th * 1.02, sr = th * 0.060;
+      const sg = x.createRadialGradient(tx, sy, 0, tx, sy, sr * 3);
+      sg.addColorStop(0, 'hsla(48 100% 78% / 0.7)');
+      sg.addColorStop(1, 'hsla(48 100% 78% / 0)');
+      x.fillStyle = sg;
+      x.beginPath(); x.arc(tx, sy, sr * 3, 0, TAU); x.fill();
+      x.fillStyle = 'hsl(48 100% 80%)';
+      x.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? sr * 0.44 : sr;
+        const px = tx + Math.cos(a) * r, py = sy + Math.sin(a) * r;
+        if (i) x.lineTo(px, py); else x.moveTo(px, py);
+      }
+      x.closePath(); x.fill();
+
+      // the near bank, with two big firs framing the street
+      const near = ridge(h * 0.948, h * 0.010, 3.2, 4.0);
+      fir(w * 0.015, h * 0.985, h * 0.135, 'hsl(226 38% 8%)', 'hsla(212 36% 60% / 0.45)');
+      fir(w * 0.985, h * 0.990, h * 0.115, 'hsl(226 38% 8%)', 'hsla(212 36% 60% / 0.45)');
+      fillRidge(near, 'hsl(216 30% 25%)');
+    },
+
     // Moonlit rooftops: a full moon, a skyline of roofs with lit windows, and
     // one more cat sitting on a chimney, tail curled, watching you play.
     rooftops(x, w, h) {
@@ -1520,6 +1700,76 @@
     },
   };
 
+  // YULETIDE: a sleigh and three reindeer cross the sky, right to left, and for
+  // a second or two of every crossing they are in front of the moon. A dark
+  // silhouette like the foundry's: it only ever removes light, so it cannot be
+  // mistaken for a pickup or a bar.
+  LIVE.yuletide = {
+    mode: 'subtract', band: 0.45, blits: 1, cover: 0.06, hues: [226],
+    cels: {
+      sleigh: {
+        w: 256, h: 64,
+        draw(x, w, h) {
+          const ink = 'hsla(226 48% 7% / 0.96)';
+          x.fillStyle = ink; x.strokeStyle = ink;
+          x.lineCap = 'round'; x.lineJoin = 'round';
+          // three reindeer, leading, each a step higher than the one behind
+          for (let i = 0; i < 3; i++) {
+            const cx = w * (0.10 + 0.175 * i), cy = h * (0.44 + 0.05 * i), s = h * 0.17;
+            x.beginPath(); x.ellipse(cx, cy, s * 1.15, s * 0.50, -0.10, 0, TAU); x.fill();     // body
+            x.lineWidth = s * 0.40;
+            x.beginPath(); x.moveTo(cx - s * 0.85, cy - s * 0.15); x.lineTo(cx - s * 1.45, cy - s * 0.95); x.stroke();
+            x.beginPath(); x.ellipse(cx - s * 1.72, cy - s * 0.98, s * 0.46, s * 0.24, 0.35, 0, TAU); x.fill();
+            x.lineWidth = Math.max(1, s * 0.13);                                               // antlers
+            x.beginPath();
+            x.moveTo(cx - s * 1.42, cy - s * 1.10); x.quadraticCurveTo(cx - s * 1.10, cy - s * 1.65, cx - s * 1.45, cy - s * 2.15);
+            x.moveTo(cx - s * 1.27, cy - s * 1.55); x.lineTo(cx - s * 0.85, cy - s * 1.95);
+            x.stroke();
+            x.lineWidth = Math.max(1, s * 0.17);                                               // legs at a gallop
+            x.beginPath();
+            x.moveTo(cx - s * 0.80, cy + s * 0.25); x.lineTo(cx - s * 1.45, cy + s * 0.95);
+            x.moveTo(cx - s * 0.55, cy + s * 0.35); x.lineTo(cx - s * 0.85, cy + s * 1.20);
+            x.moveTo(cx + s * 0.70, cy + s * 0.25); x.lineTo(cx + s * 1.35, cy + s * 0.85);
+            x.moveTo(cx + s * 0.50, cy + s * 0.35); x.lineTo(cx + s * 0.80, cy + s * 1.15);
+            x.stroke();
+          }
+          // the traces
+          x.lineWidth = Math.max(1, h * 0.018);
+          x.beginPath(); x.moveTo(w * 0.09, h * 0.42); x.lineTo(w * 0.76, h * 0.60); x.stroke();
+          // the sleigh: a curled hull, runners, a sack and a driver in a cap
+          x.beginPath();
+          x.moveTo(w * 0.720, h * 0.36);
+          x.quadraticCurveTo(w * 0.700, h * 0.78, w * 0.770, h * 0.80);
+          x.lineTo(w * 0.930, h * 0.80);
+          x.quadraticCurveTo(w * 0.985, h * 0.72, w * 0.980, h * 0.28);
+          x.quadraticCurveTo(w * 0.930, h * 0.56, w * 0.840, h * 0.58);
+          x.quadraticCurveTo(w * 0.760, h * 0.58, w * 0.720, h * 0.36);
+          x.closePath(); x.fill();
+          x.beginPath(); x.ellipse(w * 0.905, h * 0.40, w * 0.042, h * 0.24, 0.1, 0, TAU); x.fill();     // sack
+          x.beginPath(); x.ellipse(w * 0.812, h * 0.46, w * 0.028, h * 0.19, 0, 0, TAU); x.fill();       // driver
+          x.beginPath(); x.arc(w * 0.808, h * 0.235, h * 0.080, 0, TAU); x.fill();
+          x.beginPath();                                                                                  // the cap
+          x.moveTo(w * 0.785, h * 0.21); x.quadraticCurveTo(w * 0.812, h * 0.02, w * 0.850, h * 0.18);
+          x.lineTo(w * 0.832, h * 0.22); x.closePath(); x.fill();
+          x.lineWidth = Math.max(1.4, h * 0.035);                                                         // runner
+          x.beginPath();
+          x.moveTo(w * 0.725, h * 0.86); x.quadraticCurveTo(w * 0.700, h * 0.94, w * 0.750, h * 0.94);
+          x.lineTo(w * 0.965, h * 0.94);
+          x.moveTo(w * 0.79, h * 0.80); x.lineTo(w * 0.79, h * 0.94);
+          x.moveTo(w * 0.90, h * 0.80); x.lineTo(w * 0.90, h * 0.94);
+          x.stroke();
+        },
+      },
+    },
+    parts: [
+      // One crossing takes about 23 s and roughly half of it is off screen, so
+      // it is a thing you catch, not a thing that loops at you. calm keeps it:
+      // `drift` already slows the traverse under reduced motion.
+      { cel: 'sleigh', pose: 'drift', x: -0.45, y: 0.262, s: 0.050, vx: 0.085, span: 1.95,
+        wy: [[0.008, 0.9, 0]] },
+    ],
+  };
+
   LUMEN.LIVE = LIVE;
   LUMEN.POSE = POSE;
   LUMEN.LIVE_LIMITS = { band: LIVE_BAND_MAX, cover: LIVE_COVER_MAX, blits: LIVE_BLITS_MAX };
@@ -1630,6 +1880,18 @@
           d.tw += dt * (0.7 + d.depth * 1.3);
           if (d.x < -8) d.x = this.W + 8; else if (d.x > this.W + 8) d.x = -8;
           if (d.y < -8) d.y = this.H * 0.5; else if (d.y > this.H + 8) d.y = this.H * 0.5;
+        }
+        return;
+      }
+      if (M && M.dustMode === 'snow') {
+        // Snow falls slower than petals and barely rides the scroll, so it reads
+        // as weather and not as speed. The sway lives in draw().
+        const calm = calmVisuals() ? 0.5 : 1;
+        for (const d of this.dots) {
+          d.x -= scroll * d.depth * dt * 0.22;
+          d.y += (16 + 34 * d.depth) * dt * calm;
+          d.tw += dt * (0.5 + d.depth * 0.7) * calm;
+          if (d.y > this.H + 6 || d.x < -10) { d.y = d.y > this.H ? -6 : d.y; d.x = d.x < -10 ? this.W + 10 : rand(0, this.W + 40); }
         }
         return;
       }
@@ -1945,6 +2207,20 @@
           ctx.fillRect(lx, d.y, bw, bh);
           ctx.globalAlpha = d.depth * 0.28 * f;
           ctx.fillRect(lx, d.y + bh, bw, bh * 1.6);
+        }
+        ctx.restore();
+        return;
+      }
+      if (MD && MD.dustMode === 'snow') {
+        // Flakes are dim on purpose: white dots are the closest thing in this
+        // world to a mote, so they stay small, cold and well under its alpha.
+        ctx.fillStyle = `hsl(${lerp(MD.dust, 300, flow)} 45% 88%)`;
+        const sway = calmVisuals() ? 0.3 : 1;
+        for (const d of this.dots) {
+          ctx.globalAlpha = 0.12 + d.depth * 0.42;
+          ctx.beginPath();
+          ctx.arc(d.x + Math.sin(d.tw) * 9 * d.depth * sway, d.y, d.r * 0.85, 0, TAU);
+          ctx.fill();
         }
         ctx.restore();
         return;
@@ -6369,6 +6645,34 @@
               ctx.fillRect(ob.x - ov * 0.7, bot + 3, ob.w + ov * 1.4, 4);
               ctx.fillRect(ob.x - ov * 0.35, bot, ob.w + ov * 0.7, 3);
             }
+          } else if (cap === 'candycane') {
+            // YULETIDE. The last stretch of every bar is striped like a cane:
+            // slanted white bands behind the usual lip. Like every cap it grows
+            // only AWAY from the opening, so the edge you aim at never moves,
+            // and it stops short on a stub rather than spilling past it.
+            const w = ob.w, sl = w * 0.45, bh = Math.max(4, w * 0.30), step = bh * 2;
+            const hold = ctx.fillStyle;
+            const stripes = (edge, dir, len) => {
+              ctx.fillStyle = 'hsla(206 60% 94% / 0.92)';
+              for (let i = 0; i < 7; i++) {
+                const a = 8 + i * step;
+                if (a + bh + sl > len) break;
+                const y0 = edge + dir * a, y1 = edge + dir * (a + bh);
+                ctx.beginPath();
+                ctx.moveTo(ob.x, y0 + dir * sl); ctx.lineTo(ob.x + w, y0);
+                ctx.lineTo(ob.x + w, y1); ctx.lineTo(ob.x, y1 + dir * sl);
+                ctx.closePath(); ctx.fill();
+              }
+              ctx.fillStyle = hold;
+            };
+            if (top > this.playTop + 2) {
+              stripes(top, -1, top - this.playTop);
+              this.roundRect(ctx, ob.x - 2, top - 5, w + 4, 5, 2.5); ctx.fill();
+            }
+            if (bot < this.playBottom - 2) {
+              stripes(bot, 1, this.playBottom - bot);
+              this.roundRect(ctx, ob.x - 2, bot, w + 4, 5, 2.5); ctx.fill();
+            }
           } else if (cap === 'cattail') {
             // MURMURFEN, and the cheapest cap in the catalogue at two ops. A
             // bulrush head OUTSIDE the existing lip, plus a whisker beyond its
@@ -6553,6 +6857,21 @@
           ctx.globalAlpha = 1;
           ctx.fillStyle = '#fff';
           ctx.beginPath(); ctx.arc(-fs * 0.42, -fs * 0.1, m.r * 0.28, 0, TAU); ctx.fill();
+          ctx.restore();
+        } else if (moteSkin === 'bauble') {
+          // A gold bauble on a short loop, swinging. Same contract as the fish:
+          // the reward's colour is a promise and only the shape changes.
+          ctx.save();
+          ctx.translate(m.x, m.y);
+          ctx.rotate(Math.sin(m.pulse * 0.7) * 0.22);
+          const bs = m.r * 1.05 * pulse;
+          ctx.beginPath(); ctx.arc(0, bs * 0.12, bs, 0, TAU); ctx.fill();
+          ctx.fillRect(-bs * 0.28, -bs * 1.16, bs * 0.56, bs * 0.34);
+          ctx.strokeStyle = mc; ctx.lineWidth = Math.max(1, bs * 0.16);
+          ctx.beginPath(); ctx.arc(0, -bs * 1.36, bs * 0.24, 0, TAU); ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = '#fff';
+          ctx.beginPath(); ctx.arc(-bs * 0.34, -bs * 0.22, m.r * 0.30, 0, TAU); ctx.fill();
           ctx.restore();
         } else {
           ctx.save();

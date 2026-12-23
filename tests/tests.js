@@ -3968,11 +3968,14 @@
     // The midwinter window runs Dec 15 -> Jan 5, so it WRAPS. A naive
     // start <= today <= end would silently drop it every 31 December.
     eq(on(2027, 12, 14), null, 'Dec 14 is too early');
-    eq(on(2027, 12, 15), 'hoarfrost', 'Dec 15 opens midwinter');
-    eq(on(2027, 12, 31), 'hoarfrost', 'new year\'s eve');
-    eq(on(2028, 1, 1), 'hoarfrost', 'and new year\'s day — the wrap holds');
-    eq(on(2028, 1, 5), 'hoarfrost', 'Jan 5 is the last day');
-    eq(on(2028, 1, 6), null, 'Jan 6 is over');
+    eq(on(2027, 12, 15), 'yuletide', 'Dec 15 opens Christmas');
+    eq(on(2027, 12, 25), 'yuletide', 'Christmas Day itself');
+    eq(on(2027, 12, 31), 'yuletide', 'new year\'s eve');
+    eq(on(2028, 1, 1), 'yuletide', 'and new year\'s day — the wrap holds');
+    eq(on(2028, 1, 5), 'yuletide', 'Jan 5 is the last day');
+    eq(on(2028, 1, 6), 'hoarfrost', 'then the deep cold takes over, with no day between');
+    eq(on(2028, 1, 31), 'hoarfrost', 'to the end of January');
+    eq(on(2028, 2, 1), null, 'Feb 1 is over');
     eq(on(2027, 7, 4), null, 'midsummer belongs to nobody');
 
     // never two at once, and a world with no season never claims one
@@ -3997,6 +4000,105 @@
     for (const id of ['regalia', 'nullpoint', 'deepfield', 'moss', 'emberfall']) {
       assert(!C.SEASONS.some((s) => s.map === id), id + ' has no season and claims none');
     }
+  });
+
+  test('Yuletide: a gift is free, for everyone, on any day of the year', () => {
+    freshStorage();
+    const C = L.Cosmetics;
+    const real = C.inSeason.bind(C);
+    try {
+      for (const season of ['yuletide', null]) {
+        C.inSeason = () => season;
+        assert(C.owned('yuletide'), 'owned with nothing bought (season: ' + season + ')');
+        assert(C.equip('yuletide'), 'and it can be flown');
+        eq(C.mapDef().id, 'yuletide', 'as itself');
+      }
+      L.Store.shards = 0;
+      const n = C.nextUnlock();
+      assert(n && n.id !== 'yuletide', 'and it is never advertised as the next thing to earn');
+      const w = C.def('yuletide');
+      assert(w.gap < 1 && w.speed < 1, 'free is still a trade: a slower corridor, tighter gates');
+      for (const lang of ['en', 'tr', 'es', 'zh']) {
+        L.i18n.setLang ? L.i18n.setLang(lang) : (L.i18n.lang = lang);
+        for (const k of ['cos_yuletide', 'cosd_yuletide', 'cosf_yuletide', 'seasonPays', 'seasonLine', 'seasonOn']) {
+          assert(L.i18n.t(k) !== k, lang + ' has ' + k);
+        }
+      }
+    } finally {
+      L.i18n.setLang ? L.i18n.setLang('en') : (L.i18n.lang = 'en');
+      C.inSeason = real; C.equip('deepfield');
+    }
+    freshStorage();
+  });
+
+  test('Yuletide: the menu line offers the season once, and one tap flies it', () => {
+    freshStorage();
+    const C = L.Cosmetics, U = L.UI;
+    const real = C.inSeason.bind(C), openShop = U.openShop, toast = U.toast;
+    let b = document.getElementById('btn-season');
+    const made = !b;
+    if (made) { b = document.createElement('button'); b.id = 'btn-season'; document.body.appendChild(b); }
+    let shop = null;
+    U.openShop = (t) => { shop = t; }; U.toast = () => {};
+    try {
+      C.inSeason = () => null; U.refreshSeason();
+      assert(b.classList.contains('hidden'), 'out of season it says nothing');
+
+      C.inSeason = () => 'yuletide'; U.refreshSeason();
+      assert(!b.classList.contains('hidden'), 'in season it is there');
+      assert(b.textContent.indexOf(C.name('yuletide')) >= 0 && b.textContent.indexOf('{') < 0,
+        'and names the world (' + b.textContent + ')');
+      const pct = Math.round((C.SEASON_BONUS - 1) * 100);
+      assert(b.textContent.indexOf(String(pct)) >= 0, 'with the bonus the game actually pays (' + pct + '%)');
+      U.flySeason();
+      eq(L.Store.map, 'yuletide', 'one tap equips a world you own');
+      assert(b.classList.contains('hidden'), 'and then the line has done its job');
+      eq(shop, null, 'without a detour through the shop');
+
+      C.inSeason = () => 'hallowmere'; U.refreshSeason(); U.flySeason();
+      eq(L.Store.map, 'yuletide', 'a world you do NOT own is never equipped for you');
+      eq(shop, 'maps', 'it takes you to its card instead');
+    } finally {
+      C.inSeason = real; U.openShop = openShop; U.toast = toast;
+      if (made) b.remove();
+      C.equip('deepfield');
+    }
+    freshStorage();
+  });
+
+  test('Yuletide: the candy cane never reaches into the opening', () => {
+    // Every cap may only grow AWAY from the gap. Drawn here against a recorder
+    // that keeps the extreme y of every path point, bar by bar.
+    freshStorage();
+    const C = L.Cosmetics;
+    C.equip('yuletide');
+    const g = newGame(390, 844);
+    g.start();
+    eq(g.world && g.world.id, 'yuletide', 'the run is on the world');
+    const gap = { y: g.playTop + g.playH * 0.5, h: g.playH * 0.3 };
+    const ob = { x: 200, w: g.obstacleW, gaps: [gap], _a: 1, passed: false };
+    const src = String(g.drawObstacles);
+    assert(src.indexOf("cap === 'candycane'") > 0, 'the cap is drawn by drawObstacles');
+    const pts = [];
+    const real = g.ctx;
+    let ink = '';
+    const rec = new Proxy(real, {
+      get(t, k) {
+        if (k === 'moveTo' || k === 'lineTo') return (x, y) => { if (/^hsla\(206 /.test(ink)) pts.push(y); };
+        const v = t[k];
+        return typeof v === 'function' ? v.bind(t) : v;
+      },
+      set(t, k, v) { if (k === 'fillStyle') ink = String(v); t[k] = v; return true; },
+    });
+    g.obstacles = [ob];
+    g.ctx = rec;
+    try { g.drawObstacles(rec); } finally { g.ctx = real; }
+    assert(pts.length >= 16, 'stripes were drawn (' + pts.length + ' points)');
+    const top = gap.y - gap.h * 0.5, bot = gap.y + gap.h * 0.5;
+    for (const y of pts) assert(y <= top || y >= bot, 'a stripe point sits inside the opening at ' + y.toFixed(1));
+    for (const y of pts) assert(y >= g.playTop - 0.5 && y <= g.playBottom + 0.5, 'or spills past the bar at ' + y.toFixed(1));
+    g.toMenu(); C.equip('deepfield');
+    freshStorage();
   });
 
   test('Seasons: the preview is the menu\'s, and never a real run\'s', () => {
@@ -5084,7 +5186,7 @@
     const REWARD = [50, 52, 56, 128];
     const THEMED = ['hallowmere', 'regalia', 'nullpoint', 'weave', 'hoarfrost',
                     'rooftops', 'bloomward', 'andromeda', 'nightway', 'gloamvale', 'lanternmoon',
-                    'foundry', 'saltglare', 'murmurfen'];
+                    'foundry', 'saltglare', 'murmurfen', 'yuletide'];
     const circ = (a, b) => { const d = Math.abs(((a % 360) + 360) % 360 - ((b % 360) + 360) % 360); return Math.min(d, 360 - d); };
     for (const id of THEMED) {
       const m = L.Cosmetics.def(id);
@@ -7010,9 +7112,15 @@
 
   test('DUET: it plays, both orbs are drawn, and the daily never draws it', () => {
     freshStorage();
+    // Median of five, not one run: the course is random and this autopilot is
+    // not perfect. One run dies before 25 s about one time in four (3 of 12 on
+    // 2026-12-23, on code that had not touched DUET), so a single run failed
+    // the suite for nothing.
     const g = duetGame(390, 844);
-    const t = autoplay(g, 60 * 90);
-    assert(t > 25, 'the autopilot survives DUET for a while (' + t.toFixed(1) + 's)');
+    const runs = [];
+    for (let k = 0; k < 5; k++) { runs.push(autoplay(duetGame(390, 844), 60 * 90)); }
+    runs.sort((a, b) => a - b);
+    assert(runs[2] > 25, 'the autopilot survives DUET for a while (' + runs.map((x) => x.toFixed(1)).join(', ') + ' s)');
     g.toMenu();
     // ...and the twin is not decoration. The same autopilot, aiming at the
     // middle of the nearest opening as if the twin did not exist, has to die.
@@ -7159,6 +7267,24 @@
     return bg;
   }
 
+  test('Yuletide: the moon keeps out of the orb\'s column', () => {
+    // Painted, then measured: the sky the orb is drawn over must stay darker
+    // than the moon. The first draft hung the moon at the orb's own x.
+    const cv = document.createElement('canvas'); cv.width = 195; cv.height = 422;
+    const bg = liveBg('yuletide', 390, 844);
+    bg._bake(0);
+    const x = cv.getContext('2d'); x.drawImage(bg.layer, 0, 0, 195, 422);
+    const g = newGame(390, 844); g.start();
+    const px = Math.round(g.player.x / 2), r = Math.round(g.player.r / 2);
+    const lum = (cx, cy, w, h) => { const d = x.getImageData(cx, cy, w, h).data; let m = 0;
+      for (let i = 0; i < d.length; i += 4) m = Math.max(m, 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]); return m; };
+    const y0 = Math.round(g.playTop / 2), col = lum(px - r, y0, r * 2, 422 * 0.6 - y0);
+    const moon = lum(0, 0, 195, 422 * 0.5);
+    assert(moon > 150, 'there is a moon to keep clear of (' + moon.toFixed(0) + ')');
+    assert(col < 110, 'and none of it behind the orb (' + col.toFixed(0) + ')');
+    g.toMenu(); bg._restore();
+  });
+
   test('Live: every entry declares a budget it is allowed to have', () => {
     const LIM = L.LIVE_LIMITS;
     assert(LIM && LIM.cover === 0.35 && LIM.blits === 6, 'limits are exported');
@@ -7219,7 +7345,7 @@
   // with no error anywhere -- the same shape as the bug that once killed this
   // game's post-ad audio.
   test('Live: the clock runs on worlds that have their own dust', () => {
-    for (const id of ['saltglare', 'murmurfen', 'foundry', 'bloomward']) {
+    for (const id of ['saltglare', 'murmurfen', 'foundry', 'bloomward', 'yuletide']) {
       const bg = liveBg(id, 390, 844);
       for (let i = 0; i < 60; i++) bg.update(1 / 60, 300);
       assert(bg.lt > 0.9, id + ': the live clock did not advance (lt=' + bg.lt + ')');

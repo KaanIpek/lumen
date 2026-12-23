@@ -143,6 +143,7 @@
       onTap($('btn-progress-close'), () => { this.click(); this.showScreen('menu'); });
       // the next-update vote
       onTap($('btn-poll'), () => { this.click(); this.openPoll(); });
+      onTap($('btn-season'), () => { this.click(); this.flySeason(); });
       onTap($('btn-poll-close'), () => { this.click(); this.showScreen('menu'); });
       // game modes
       onTap($('btn-modes'), () => { this.click(); this.openModes(); });
@@ -366,6 +367,7 @@
       // a first-time player nothing. It appears with their first run — which is
       // also the moment it starts being true.
       this.refreshPoll();
+      this.refreshSeason();
       this.refreshReward();
       const stats = $('menu-stats');
       if (stats) stats.classList.toggle('hidden', Store.runs === 0);
@@ -944,6 +946,29 @@
       row.classList.toggle('hidden', !(R && R.enabled));
     },
 
+    // The menu already FLIES the world in season behind itself, and nothing on it
+    // said what that world was, that it pays more, or how to be on it. One line,
+    // and only while it is news: once the world is equipped the line goes away.
+    refreshSeason() {
+      const b = $('btn-season');
+      if (!b) return;
+      const C = LUMEN.Cosmetics;
+      const id = C && C.inSeason();
+      const show = !!id && Store.map !== id;
+      b.classList.toggle('hidden', !show);
+      if (show) b.textContent = T('seasonLine', { n: C.name(id) });
+    },
+    // Owned (and a free world always is): fly it. Otherwise: show where it is.
+    flySeason() {
+      const C = LUMEN.Cosmetics;
+      const id = C && C.inSeason();
+      if (!id) { this.refreshSeason(); return; }
+      if (!C.owned(id)) { this.openShop('maps'); return; }
+      C.equip(id);
+      this.toast(T('seasonOn', { n: C.name(id) }));
+      this.refreshSeason();
+    },
+
     // The menu only advertises a vote that exists.
     refreshPoll() {
       const row = $('poll-row');
@@ -1256,7 +1281,7 @@
         // here. Purely informational — the price and everything else are
         // unchanged, so this can only ever be good news.
         const featured = C.inSeason && C.inSeason() === it.id
-          ? '<div class="c-season">' + T('inSeason') + '</div>' : '';
+          ? '<div class="c-season">' + T('inSeason') + ' · ' + T('seasonPays') + '</div>' : '';
         // A signature is a MOTION, and a still picture of a motion sells
         // nothing. Its swatch is a tiny canvas that loops the effect, so the
         // thing on the card is the thing you get.

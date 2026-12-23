@@ -446,6 +446,16 @@ kbd {
   background: color-mix(in srgb, var(--gold) 12%, transparent);
   max-width: 100%; overflow-wrap: anywhere;
 }
+/* The same good news on the menu: the world in season, one tap from flying it. */
+.season-line {
+  display: block; width: 100%; margin: 12px 0 0; padding: 10px 12px; cursor: pointer;
+  border-radius: 12px; font: 700 12.5px/1.4 var(--font-body, inherit);
+  color: var(--gold); text-align: center;
+  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
+  background: color-mix(in srgb, var(--gold) 10%, transparent);
+}
+.season-line:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.season-line.hidden { display: none; }
 .shop-card .c-flav {
   font-size: 10.5px; line-height: 1.4; font-style: italic;
   color: color-mix(in srgb, var(--gold) 62%, var(--muted));

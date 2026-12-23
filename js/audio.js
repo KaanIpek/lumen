@@ -335,6 +335,25 @@
       snare: [], open: [7, 15],
     },
 
+    // Christmas: the chorus of "Jingle Bells" (James Pierpont, 1857, long in the
+    // public domain) in C, and the only tune in the game a player already knows.
+    // The lead is written against the bar's root, so the first section is the
+    // chorus as everyone sings it and the second lifts the same line onto F and
+    // G. The hat on every second step is the sleigh bells.
+    yuletide: {
+      bpm: 104, wave: 'triangle', sub: 'sine',
+      kick: [0, 8], hat: 2,
+      A: [[48, 52, 55], [48, 52, 57], [48, 52, 55], [48, 53, 57]],
+      B: [[53, 57, 60], [53, 57, 62], [48, 52, 55], [43, 47, 50]],
+      arp: [0, 1, 2, 1],
+      lead: [4, N, N, N, 4, N, N, N, 4, N, N, N, N, N, N, N,
+             4, N, N, N, 4, N, N, N, 4, N, N, N, N, N, N, N,
+             4, N, N, N, 7, N, N, N, 0, N, N, N, N, N, 2, N,
+             4, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N],
+      bass: [0, N, N, N, 7, N, N, N],
+      snare: [4, 12], open: [],
+    },
+
     // ---- the living worlds ---------------------------------------------------
 
     // A mill floor. Everything here is MACHINE time: a four-square kick you could
