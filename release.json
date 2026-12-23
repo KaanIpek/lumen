@@ -6,7 +6,7 @@
   "version": "1.0.9",
   "build": 100,
   "iosBuild": 99,
-  "androidBuild": 100,
+  "androidBuild": 104,
   "minBuild": 0,
   "android": "https://play.google.com/store/apps/details?id=com.rldgames.lumen",
   "ios": "https://apps.apple.com/app/id6797276640"

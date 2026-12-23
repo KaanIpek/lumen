@@ -14,6 +14,22 @@ before acting on it. **This file records a state, and state expires.**
 
 ---
 
+## 2026-12-23 (evening) — 1.0.9 live on Play, in review at Apple
+
+Submitted on the owner's yes ("Evet, ikisine gönder").
+
+- **Play: 104 (1.0.9) is LIVE**, about half an hour after sending; the public
+  page reads 1.0.9, "Updated on Dec 23". `androidBuild` raised to 104.
+- **App Store: build 106 attached, `WAITING_FOR_REVIEW`** (10:12 UTC), goes live
+  by itself on approval. Then: `iosBuild` 106, `build` 104, push, and submit the
+  in-app event 6850921469 (move its dates if it is past 25 Dec 12:00Z).
+- iOS is 106, not 104, only because of the runner. Same game code. GitHub had no
+  free arm64 Mac: `xcode-27` and `macos-latest` both starved for 15 minutes and
+  were cancelled. The Intel pool answered in about five:
+  `gh workflow run mobile.yml -f platform=ios -f ios_runner=macos-26-intel`.
+  Price: the ITMS-90725 mail ("iOS 27 SDK from April 2027"), a warning, no error.
+- The Play event is still a draft: it waits for the owner's AI-asset answer.
+
 ## 2026-12-23 (later) — Christmas takes the whole game; build 104 replaces 102
 
 The owner's verdict on the first Yuletide was "not much changed", and it was
@@ -38,7 +54,7 @@ All of it lives in **`js/festive.js`** (read its header first).
 - **Build 104** (mobile run 51295904576) replaces 102 on both stores. 103 was
   cancelled for a Turkish word. Notes: `work/notes-1.0.9.json`; submit script
   `work/submit109.js` (aborts unless build 104 is attached). Event text and art
-  on both stores were redone. **Nothing is submitted**: owner's yes needed.
+  on both stores were redone. (Both submitted that evening, see above.)
 
 ## 2026-12-23 — YULETIDE on the web, 1.0.9 staged for the App Store
 
@@ -204,9 +220,8 @@ Staging record:
 
 ## Next tasks, in order
 
-0. **1.0.9: finish and submit on the owner's yes.** Then raise `release.json`
-   (iosBuild 104, androidBuild 104, build 104) only once each store is seen
-   serving it, and submit the in-app event once iOS 1.0.9 is live.
+0. **When Apple serves 1.0.9:** `release.json` iosBuild 106 and build 104
+   (androidBuild is already 104), push, then submit the in-app event.
 1. **The 2026-12 ballot closes on 31 Dec.** Then: read
    `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
    next ballot and set its `last`. If the backend is paused again, the owner
