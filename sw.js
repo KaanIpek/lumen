@@ -11,6 +11,7 @@ const ASSETS = [
   './js/i18n.js?v=261116201601',
   './js/cosmetics.js?v=261116201601',
   './js/modes.js?v=261116201601',
+  './js/festive.js?v=261116201601',
   './js/missions.js?v=261116201601',
   './js/analytics.js?v=261116201601',
   './js/leaderboard.js?v=261116201601',

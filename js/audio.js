@@ -341,6 +341,10 @@
     // chorus as everyone sings it and the second lifts the same line onto F and
     // G. The hat on every second step is the sleigh bells.
     yuletide: {
+      // The baubles carry the tune here (Festive.sing), so the written lead stands
+      // down whenever the player can hear them: two copies of one melody, out of
+      // step, is a mess. With sound effects off it plays as written.
+      leadBy: 'motes',
       bpm: 104, wave: 'triangle', sub: 'sine',
       kick: [0, 8], hat: 2,
       A: [[48, 52, 55], [48, 52, 57], [48, 52, 55], [48, 53, 57]],
@@ -1324,7 +1328,7 @@
         // Offsets are relative to the bar's chord root, so the same written line
         // re-harmonises itself as the progression moves under it.
         const ld = song.lead;
-        if (ld && inten > 1.15) {
+        if (ld && inten > 1.15 && !(song.leadBy === 'motes' && A.sfxOn !== false)) {
           const off = ld[step % ld.length];
           if (off !== null && off !== undefined) {
             const n = chord.root + off + 12;

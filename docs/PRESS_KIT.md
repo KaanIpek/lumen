@@ -59,7 +59,7 @@ one-more-run arcade.
 - Flow state: slow-motion bullet-time you *earn*
 - Combo multiplier up to ×12 with a greed-driving decay timer
 - Four gate archetypes: static, moving, breathing and twin double-gaps
-- Twenty worlds to unlock, 35 orb skins and 21 light trails — six skins can't be
+- Twenty-four worlds to unlock, 38 orb skins and 22 light trails — nine skins can't be
   bought at any price, only earned
 - 32 achievements, five skill lines, and items you carry into a run and fire by
   hand — from a button, the number keys, or by saying *"shield"*

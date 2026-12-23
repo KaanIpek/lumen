@@ -193,6 +193,12 @@
     set modeBests(o) { this._write('lumen_mode_bests', JSON.stringify(o)); },
     // PACER's mark for the week, { week, score, code }. `code` is the run as a
     // Ghost.encode() string, so it costs ~1KB at most. See js/pacer.js.
+    // presents caught, for good. Progress, not a setting: see js/festive.js
+    get gifts() { return Math.max(0, parseInt(this._read('lumen_gifts', '0'), 10) || 0); },
+    // the Christmas (by its December) whose arrival has already been announced
+    get xmasSeen() { return this._read('lumen_xmas', ''); },
+    set xmasSeen(v) { this._write('lumen_xmas', String(v || '')); },
+    set gifts(v) { this._write('lumen_gifts', String(Math.max(0, Math.floor(v) || 0))); },
     get pacer() { return this._obj('lumen_pacer'); },
     set pacer(o) { this._write('lumen_pacer', JSON.stringify(o || {})); },
     // the orbiting shards at high chain — on by default, one toggle to undo
@@ -1765,9 +1771,17 @@
       // One crossing takes about 23 s and roughly half of it is off screen, so
       // it is a thing you catch, not a thing that loops at you. calm keeps it:
       // `drift` already slows the traverse under reduced motion.
-      { cel: 'sleigh', pose: 'drift', x: -0.45, y: 0.262, s: 0.050, vx: 0.085, span: 1.95,
+      { cel: 'sleigh', pose: 'drift', x: -0.45, y: 0.262, s: 0.050, vx: 0.085, span: 1.95, flowHide: true,   // flow sends the real one past
         wy: [[0.008, 0.9, 0]] },
     ],
+  };
+
+  // Flow washes the whole picture toward violet. A world may name another hue:
+  // magenta over a snow village is the one colour that is not Christmas, so
+  // YULETIDE goes to the green of the northern lights instead.
+  const FV = (v) => {
+    const M = LUMEN.Cosmetics ? LUMEN.Cosmetics.mapDef() : null;
+    return M && M.flowHue != null ? M.flowHue : v;
   };
 
   LUMEN.LIVE = LIVE;
@@ -2036,7 +2050,7 @@
           if (!r) continue;
           POSE[p.pose](p, o, c);
           const dh = H * p.s, dw = dh * (r.w / r.h);
-          ctx.globalAlpha = (p.a == null ? 1 : p.a) * o.a;
+          ctx.globalAlpha = (p.a == null ? 1 : p.a) * o.a * (p.flowHide ? 1 - flow : 1);
           if (o.rot) {
             // save/restore, NOT setTransform. The canvas already carries the
             // device-pixel-ratio scale that Game.resize applied once and never
@@ -2117,14 +2131,14 @@
         // their contrast; the drama lives in the upper third.
         const g = x.createLinearGradient(0, 0, 0, h);
         for (const [stop, hh, ss, ll] of M.sky) {
-          g.addColorStop(stop, `hsl(${lerp(hh, 292, flow * 0.5)} ${ss}% ${Math.max(3, ll - flow * 6)}%)`);
+          g.addColorStop(stop, `hsl(${lerp(hh, FV(292), flow * 0.5)} ${ss}% ${Math.max(3, ll - flow * 6)}%)`);
         }
         x.fillStyle = g;
         x.fillRect(0, 0, w, h);
       } else {
         const baseA = M ? M.bg : 248, baseB = M ? M.bg2 : 254;
         const sat = M && M.mono ? 22 : 62;
-        const bgHue = lerp(baseA, 292, flow), bgHue2 = lerp(baseB, 292, flow);
+        const bgHue = lerp(baseA, FV(292), flow), bgHue2 = lerp(baseB, FV(292), flow);
         const g = x.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0, `hsl(${bgHue} ${sat}% ${8 + flow * 5}%)`);
         g.addColorStop(0.45, `hsl(${bgHue2 + 6} ${sat + 6}% ${4 + flow * 2}%)`);
@@ -2140,7 +2154,7 @@
           const rg = x.createRadialGradient(bx, by, 0, bx, by, br);
           const nebHues = M && M.neb ? M.neb : [250, 285];
           const nebBase = nebHues[b.i % nebHues.length];
-          const bh = lerp(nebBase + (b.hue % 18), 305, flow * 0.7);
+          const bh = lerp(nebBase + (b.hue % 18), FV(305), flow * 0.7);
           const nebA = (M && M.nebA != null) ? M.nebA : 1;
           rg.addColorStop(0, `hsla(${bh} 75% 58% / ${(0.07 + flow * 0.07) * nebA})`);
           rg.addColorStop(1, 'hsla(0 0% 0% / 0)');
@@ -2192,7 +2206,7 @@
         // A short warm lozenge and the tail it left, not a dot: two fillRects,
         // no path and no save/restore, which is CHEAPER than the arc+fill the
         // default does. One fillStyle for the whole field; depth rides alpha.
-        ctx.fillStyle = `hsl(${lerp(MD.dust, 300, flow)} 90% ${72 + flow * 12}%)`;
+        ctx.fillStyle = `hsl(${lerp(MD.dust, FV(300), flow)} 90% ${72 + flow * 12}%)`;
         const sway = calmVisuals() ? 0 : 1;
         // `dustFade: 'up'` ramps the grit to nothing in the LOWER half. Mirage is
         // a daylight world, so its additive grit would otherwise be sitting in
@@ -2214,7 +2228,7 @@
       if (MD && MD.dustMode === 'snow') {
         // Flakes are dim on purpose: white dots are the closest thing in this
         // world to a mote, so they stay small, cold and well under its alpha.
-        ctx.fillStyle = `hsl(${lerp(MD.dust, 300, flow)} 45% 88%)`;
+        ctx.fillStyle = `hsl(${lerp(MD.dust, FV(300), flow)} 45% 88%)`;
         const sway = calmVisuals() ? 0.3 : 1;
         for (const d of this.dots) {
           ctx.globalAlpha = 0.12 + d.depth * 0.42;
@@ -2244,7 +2258,7 @@
         }
         ctx.restore();
       } else {
-        ctx.fillStyle = `hsl(${lerp(MD ? MD.dust : 190, 300, flow)} 70% ${80 + flow * 15}%)`;
+        ctx.fillStyle = `hsl(${lerp(MD ? MD.dust : 190, FV(300), flow)} 70% ${80 + flow * 15}%)`;
         for (const d of this.dots) {
           const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(d.tw));
           ctx.globalAlpha = d.depth * tw * 0.85;
@@ -2742,6 +2756,8 @@
   // took the whole module down — every test failed at once, which is at least
   // the loud version of the mistake.)
   LUMEN.DECOS = DECOS;
+  LUMEN.glowSprite = glowSprite;
+  LUMEN.calmVisuals = calmVisuals;
 
 
   const CB_PALETTES = {
@@ -3082,6 +3098,7 @@
       this.tutBanner = 0;         // pop animation when a stage is cleared
       this.elapsed = 0;
       this.distance = 0;
+      this.giftsRun = 0; this.giftsWon = []; this._carol = null; this._sleighAt = null;
       this.score = 0;
       this.displayScore = 0;
       this.combo = 0;
@@ -3631,6 +3648,7 @@
       // A skin may own the flip's SOUND as well as its look: the cat mews.
       // Falls back to the ordinary flip for every skin that declares nothing.
       Audio && this._sfx((this.skin().flipSfx) || 'flip', { dir: p.dir });
+      if (LUMEN.Festive && !this.attract && LUMEN.Festive.world(this)) LUMEN.Festive.jingle(false);
       // The flip is the ONE thing a player does, several hundred times a run.
       // Whatever it looks like is what the game looks like, which is why the
       // signature owns it rather than a hardcoded spray of six dots.
@@ -4247,6 +4265,7 @@
       // refuses to throttle for 1.6s afterwards so it plays at full rate. It is
       // the single best thing a cosmetic can own.
       this.signatureFx('death', p.x, p.y);
+      if (LUMEN.Festive && LUMEN.Festive.active(this)) LUMEN.Festive.confetti(this, p.x, p.y, 14);
       this.particles.burst(p.x, p.y, 20, { color: '#fff', spMax: 260, lifeMax: 0.6, sizeMax: 4 });
 
       // Offer a revive BEFORE closing the books — the run isn't over until the
@@ -4442,6 +4461,7 @@
           : this.pacer ? (LUMEN.Pacer ? LUMEN.Pacer.weekBest(this.pacerWeek) : 0)
           : (isClassic ? Store.best : (LUMEN.Modes ? LUMEN.Modes.best(modeId) : 0)),
         shards: shardsEarned, totalShards: Store.shards,
+        gifts: this.giftsRun || 0, giftsWon: this.giftsWon || [],
         missionsDone, achievements, dailyStreak: LUMEN.Daily ? LUMEN.Daily.status().streak : 0,
         rank, mode: modeId, ranked,
         // what the run actually looked like, so the game-over line can respond to
@@ -5392,7 +5412,10 @@
       if (wants) {
         // the ENTRY into flow, not every frame of it — this is the moment worth
         // marking, and firing it continuously would bury the screen in rings
-        if (!this.flowActive) this.signatureFx('flow', this.player.x, this.player.y);
+        if (!this.flowActive) {
+          this.signatureFx('flow', this.player.x, this.player.y);
+          if (LUMEN.Festive) LUMEN.Festive.onFlow(this);
+        }
         this.flowActive = true;
         this.flowFuel = Math.max(0, this.flowFuel - gdt * this.flowDrain);
         this.flowSecRun += gdt;
@@ -5961,7 +5984,7 @@
       this.motes.push({
         x, y: mid, r,
         taken: false, pulse: this.rrand(0, TAU), ob: null, gap: null,
-        bounty: true,
+        bounty: true, gift: true,          // at Christmas it is wrapped, and it fills the sack
         baseY: mid,
         amp,
         spd: this.rrand(1.1, 1.8),
@@ -6010,7 +6033,13 @@
         color: col, spMax: 180, lifeMax: 0.7, sizeMax: 4.5, glow: true,
       });
       this.flash = Math.max(this.flash, 0.12);
-      Audio && this._sfx('collect', { combo: this.combo });
+      const X = LUMEN.Festive;
+      if (m.gift && X && X.active(this)) { X.collect(this, m); if (!this.attract) X.jingle(true); }
+      // On YULETIDE each bauble plays the next few notes of a carol, so the
+      // chain is a tune. The position is the RUN's, not the chain's: losing a
+      // combo does not send the song back to its first bar.
+      if (X && X.world(this) && !this.attract) X.sing(this._carol = (this._carol == null ? 0 : this._carol + 1));
+      else Audio && this._sfx('collect', { combo: this.combo });
       haptic(6);
       if (this.tutorial) {
         const id = this.tutStage.id;
@@ -6141,13 +6170,18 @@
     render() {
       const ctx = this.ctx;
       const { W, H } = this;
-      const hue = lerp(this.hueBase, 305, this.flow);
+      const hue = lerp(this.hueBase, FV(305), this.flow);
 
       // The backdrop is painted across the whole canvas and OUTSIDE the stage
       // transform, so on a tablet the sky reaches both edges while the corridor
       // stays a phone-shaped column in the middle. On a phone stageX is 0 and
       // this is exactly what it always was.
       this.bg.draw(ctx, hue, this.flow, this._bgs);
+      // CHRISTMAS (js/festive.js). `xm` is the world itself, `xs` the season:
+      // see the header there for which of the two a decoration follows.
+      const X = LUMEN.Festive;
+      const xm = !!(X && X.world(this));
+      if (xm) X.sky(ctx, this);
 
       ctx.save();
       if (this.stageX) ctx.translate(this.stageX, 0);
@@ -6178,6 +6212,7 @@
       }
 
       this.drawWalls(ctx, hue);
+      if (xm) { X.walls(ctx, this); X.flyby(ctx, this); }
       this.drawWind(ctx);
       this.drawObstacles(ctx);
       this.drawTraps(ctx);
@@ -6341,7 +6376,7 @@
       // Two stacked strokes fake the glow. shadowBlur on a full-width line means a
       // screen-wide offscreen blur pass twice per frame — far too expensive here.
       const MW = LUMEN.Cosmetics ? LUMEN.Cosmetics.mapDef() : null;
-      const h = lerp(MW ? MW.wall : 196, 300, this.flow), a = 0.22 + this.flow * 0.28;
+      const h = lerp(MW ? MW.wall : 196, FV(300), this.flow), a = 0.22 + this.flow * 0.28;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       ctx.strokeStyle = `hsla(${h} 92% 62% / ${a * 0.35})`;
@@ -6543,7 +6578,12 @@
         ctx.globalCompositeOperation = 'source-over';
       }
 
-      for (const s of segs) {
+      // YULETIDE paints its own bars: candy canes and stacked presents, over the
+      // same segments. HIGH CONTRAST and the colour-vision presets keep the plain
+      // bar, for the same reason they keep the white lips below.
+      const festive = !crispLips && LUMEN.Festive && LUMEN.Festive.world(this);
+      if (festive) LUMEN.Festive.gates(ctx, this, segs);
+      else for (const s of segs) {
         ctx.globalAlpha = s.ob._a;
         ctx.drawImage(sprite, s.ob.x + s.ob._mx - pad, s.y0, s.ob.w + pad * 2, s.y1 - s.y0);
       }
@@ -6553,6 +6593,7 @@
       ctx.fillStyle = crispLips ? '#ffffff' : colLip;
       const cap = crispLips ? null : ((this.world && this.world.gateCap) || null);
       for (const ob of this.obstacles) {
+        if (festive) break;                    // its ends are already dressed
         ctx.globalAlpha = ob._a;
         // MIRAGE again: shift the whole lip pass rather than every coordinate
         // inside the cap branches. Costs one save/restore, and only in a world
@@ -6645,34 +6686,6 @@
               ctx.fillRect(ob.x - ov * 0.7, bot + 3, ob.w + ov * 1.4, 4);
               ctx.fillRect(ob.x - ov * 0.35, bot, ob.w + ov * 0.7, 3);
             }
-          } else if (cap === 'candycane') {
-            // YULETIDE. The last stretch of every bar is striped like a cane:
-            // slanted white bands behind the usual lip. Like every cap it grows
-            // only AWAY from the opening, so the edge you aim at never moves,
-            // and it stops short on a stub rather than spilling past it.
-            const w = ob.w, sl = w * 0.45, bh = Math.max(4, w * 0.30), step = bh * 2;
-            const hold = ctx.fillStyle;
-            const stripes = (edge, dir, len) => {
-              ctx.fillStyle = 'hsla(206 60% 94% / 0.92)';
-              for (let i = 0; i < 7; i++) {
-                const a = 8 + i * step;
-                if (a + bh + sl > len) break;
-                const y0 = edge + dir * a, y1 = edge + dir * (a + bh);
-                ctx.beginPath();
-                ctx.moveTo(ob.x, y0 + dir * sl); ctx.lineTo(ob.x + w, y0);
-                ctx.lineTo(ob.x + w, y1); ctx.lineTo(ob.x, y1 + dir * sl);
-                ctx.closePath(); ctx.fill();
-              }
-              ctx.fillStyle = hold;
-            };
-            if (top > this.playTop + 2) {
-              stripes(top, -1, top - this.playTop);
-              this.roundRect(ctx, ob.x - 2, top - 5, w + 4, 5, 2.5); ctx.fill();
-            }
-            if (bot < this.playBottom - 2) {
-              stripes(bot, 1, this.playBottom - bot);
-              this.roundRect(ctx, ob.x - 2, bot, w + 4, 5, 2.5); ctx.fill();
-            }
           } else if (cap === 'cattail') {
             // MURMURFEN, and the cheapest cap in the catalogue at two ops. A
             // bulrush head OUTSIDE the existing lip, plus a whisker beyond its
@@ -6698,7 +6711,7 @@
       }
       ctx.globalAlpha = 1;
       // and a hot additive kiss along those lips so the opening glows too
-      if (richGlow) {
+      if (richGlow && !festive) {
         ctx.globalCompositeOperation = 'lighter';
         // 0.5 -> 0.32 for the same reason as the halo above: the opening should
         // be edged in light, not smeared with it.
@@ -6825,6 +6838,7 @@
       // detour BEFORE you commit to one, not a surprise after you land on it.
       const bCol = `hsl(45 100% ${70 + this.flow * 8}%)`;
       const bHalo = glowSprite(bCol);
+      const xs = LUMEN.Festive && LUMEN.Festive.active(this) ? LUMEN.Festive : null;
       for (const m of this.motes) {
         const pulse = 0.75 + 0.25 * Math.sin(m.pulse);
         const mc = m.bounty ? bCol : col;
@@ -6841,6 +6855,7 @@
         }
         ctx.globalAlpha = 0.9;
         ctx.fillStyle = mc;
+        if (m.gift && xs) { xs.present(ctx, m, pulse, bCol); ctx.globalCompositeOperation = 'lighter'; continue; }
         if (moteSkin === 'fish') {
           // The cat map's pickups are little gold fish. The COLOUR is untouched
           // — reward gold is a promise to colourblind players — and a compact
@@ -7073,7 +7088,9 @@
       const n = p.trail.length;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
-      if (style === 'echo') {
+      if (style === 'fairylights') {
+        if (LUMEN.Festive) LUMEN.Festive.lights(ctx, this, p.trail, p.r);
+      } else if (style === 'echo') {
         // expanding rings left behind the orb
         ctx.lineWidth = 2;
         for (let i = 0; i < n; i += 3) {
@@ -7502,6 +7519,16 @@
         ctx.restore();
       }
 
+      // Christmas: a Santa hat on any orb that has no costume of its own.
+      else if (LUMEN.Festive && LUMEN.Festive.active(this)) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(p.sx, p.sy);
+        if (p.dir < 0) ctx.scale(1, -1);
+        LUMEN.Festive.hat(ctx, p.r, hue, this);
+        ctx.restore();
+      }
+
       this.drawCharge(ctx, hue);
     }
 
@@ -7548,11 +7575,11 @@
     // Vignettes are baked once per size and blitted. Rasterising two full-screen
     // radial gradients every frame was costing more than the entire game world.
     ensureVignettes() {
-      const key = this.W + 'x' + this.H;
+      const key = this.W + 'x' + this.H + ':' + FV(300);
       if (this._vigKey === key) return;
       this._vigKey = key;
       this._vigStatic = vignetteSprite(this.W, this.H, 0.44, 1.0, 'rgba(0,0,0,0.45)');
-      this._vigFlow = vignetteSprite(this.W, this.H, 0.22, 0.83, 'hsla(300 100% 45% / 1)');
+      this._vigFlow = vignetteSprite(this.W, this.H, 0.22, 0.83, `hsla(${FV(300)} 100% 45% / 1)`);
     }
 
     drawOverlays(ctx) {

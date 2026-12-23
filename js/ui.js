@@ -487,6 +487,8 @@
     // still in the shop, which is the whole reason the rainbow skins read as
     // "just a colour" — you could only tell them apart by equipping them.
     skinSwatch(s) {
+      // The presents are characters, not colours, so their card shows the face.
+      if (s.gifts && LUMEN.DECOS && LUMEN.DECOS[s.deco]) return this.decoSwatch(s);
       if (s.rainbow && !s.rainbowSpan) {
         // full-wheel: spin the conic gradient at roughly the in-game rate
         const secs = (360 / (s.rainbowSpeed || 60)).toFixed(2);
@@ -499,6 +501,21 @@
       // narrow-band shimmer (magma, plasma): rock the hue back and forth
       if (s.rainbow) return base + ';animation:swShimmer 2.4s ease-in-out infinite';
       return base;
+    },
+    decoSwatch(s) {
+      const memo = this._decoArt || (this._decoArt = {});
+      if (!memo[s.id]) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 168;
+        const x = c.getContext('2d'), r = 34;
+        x.translate(92, 100);
+        const g = x.createRadialGradient(0, 0, 0, 0, 0, 80);
+        g.addColorStop(0, 'hsla(' + s.hue + ' 90% 66% / .55)'); g.addColorStop(1, 'hsla(' + s.hue + ' 90% 66% / 0)');
+        x.fillStyle = g; x.fillRect(-92, -100, 168, 168);
+        LUMEN.DECOS[s.deco](x, r, s.hue, null);
+        memo[s.id] = c.toDataURL('image/png');
+      }
+      return 'background:url("' + memo[s.id] + '") center/contain no-repeat;border-radius:0;width:84px;height:84px;margin:-14px auto -10px';
     },
     // Every trail preview animates the way the real thing does — streaming
     // styles scroll, rhythmic ones beat, rings expand. A still picture of a
@@ -519,6 +536,7 @@
         case 'shard':  return 'background:repeating-linear-gradient(60deg, ' + c + ' 0 4px, transparent 4px 11px);background-size:44px 100%;animation:swStream 1.6s linear infinite';
         case 'wake':   return 'background:linear-gradient(180deg, ' + c + ' 0 2px, transparent 2px 90%, ' + c + ' 90% 100%);box-shadow:0 0 10px ' + c + beat('swWake', 1.8);
         case 'void':   return 'background:radial-gradient(circle at 80% 50%, #000 30%, ' + c + ' 70%, transparent);box-shadow:inset 0 0 14px #000' + beat('swBeat', 2.8);
+        case 'fairylights': return 'background:radial-gradient(circle, #ff5a6a 0 32%, transparent 60%) 0 0/36px 100%, radial-gradient(circle, #ffd15c 0 32%, transparent 60%) 12px 0/36px 100%, radial-gradient(circle, #5cf08a 0 32%, transparent 60%) 24px 0/36px 100%, linear-gradient(180deg, transparent 46%, #2c6e4c 46% 54%, transparent 54%)' + beat('swFade', 1.2);
         case 'halo':   return 'background:radial-gradient(circle at 78% 50%, transparent 34%, ' + c + ' 38% 46%, transparent 50%)' + beat('swRing', 1.9);
         case 'echo':   return 'background:radial-gradient(circle at 72% 50%, transparent 20%, ' + c + ' 24% 30%, transparent 34%, ' + c + ' 44% 50%, transparent 54%)' + beat('swRing', 2.3);
         default:       return 'background:radial-gradient(circle at 80% 50%, ' + c + ', transparent 70%)' + beat('swFade', 2.1); // dust
@@ -954,15 +972,48 @@
       if (!b) return;
       const C = LUMEN.Cosmetics;
       const id = C && C.inSeason();
-      const show = !!id && Store.map !== id;
+      const X = LUMEN.Festive;
+      const xmas = !!(X && id === X.ID);
+      // Christmas dresses the whole menu: snow, lights, the hat on the logo.
+      document.documentElement.classList.toggle('xmas', xmas);
+      const flying = Store.map === id;
+      // ...and its card stays after you have equipped the world, because by then
+      // it is the sack: how many presents, and what the next one opens.
+      const show = !!id && (!flying || xmas);
       b.classList.toggle('hidden', !show);
-      if (show) b.textContent = T('seasonLine', { n: C.name(id) });
+      b.classList.toggle('season-card', show && xmas);
+      if (!show) return;
+      const line = flying ? T('sackTitle') : T('seasonLine', { n: C.name(id) });
+      if (!xmas) { b.textContent = line; return; }
+      const goal = X.next(), prev = goal ? (X.GOALS[X.GOALS.indexOf(goal) - 1] || { n: 0 }).n : 0;
+      const pct = goal ? Math.round(100 * (Store.gifts - prev) / (goal.n - prev)) : 100;
+      b.innerHTML = '<span class="sc-t">' + esc(line) + '</span>'
+        + '<span class="sc-s">🎁 ' + esc(goal ? Store.gifts + '/' + goal.n + ' · ' + T('sackNext', { n: C.name(goal.id) }) : T('sackFull')) + '</span>'
+        + '<span class="sc-b"><i style="width:' + Math.max(4, pct) + '%"></i></span>';
+    },
+    // The first launch of Christmas. The menu already flies YULETIDE behind
+    // itself, and PLAY used to drop you back into Deep Field, so the season ended
+    // at the button. A player still on the DEFAULT world is moved there, once a
+    // season, and told. Anyone who has ever chosen a world keeps it.
+    arriveSeason(when) {
+      const C = LUMEN.Cosmetics, X = LUMEN.Festive;
+      if (!C || !X || C.inSeason(when) !== X.ID || !Store.tutorialDone) return false;
+      const d = when || new Date();
+      const stamp = String(d.getMonth() < 6 ? d.getFullYear() - 1 : d.getFullYear());
+      if (Store.xmasSeen === stamp) return false;
+      Store.xmasSeen = stamp;
+      if (Store.map !== 'deepfield') return false;
+      C.equip(X.ID);
+      this.toast(T('seasonOn', { n: C.name(X.ID) }));
+      this.refreshSeason();
+      return true;
     },
     // Owned (and a free world always is): fly it. Otherwise: show where it is.
     flySeason() {
       const C = LUMEN.Cosmetics;
       const id = C && C.inSeason();
       if (!id) { this.refreshSeason(); return; }
+      if (Store.map === id) { this.shopFilter = 'orbs'; this.openShop('customize'); this.shopFilter = 'orbs'; this.renderShop(); return; }
       if (!C.owned(id)) { this.openShop('maps'); return; }
       C.equip(id);
       this.toast(T('seasonOn', { n: C.name(id) }));
@@ -1229,13 +1280,16 @@
         head.textContent = T('orbs');
         grid.appendChild(head);
       }
+      // At Christmas the presents lead their shelf instead of sitting at the end of it.
+      if (LUMEN.Festive && LUMEN.Festive.season()) list = list.filter((i) => i.gifts).concat(list.filter((i) => !i.gifts));
       for (const it of list) {
         const owned = C.owned(it.id);
         const equipped = it.id === equippedId;
         const price = C.price(it.id);
         const req = C.requirement(it.id);
+        const need = C.giftGoal(it.id);
         const card = document.createElement('div');
-        card.className = 'shop-card' + (equipped ? ' equipped' : '') + (req ? ' earned' : '');
+        card.className = 'shop-card' + (equipped ? ' equipped' : '') + (req || need ? ' earned' : '');
         const swatchCls = 'swatch' + (kind === 'trails' ? ' trail' : kind === 'maps' ? ' map'
           : kind === 'signatures' ? ' sig' : '');
         const swatchStyle = kind === 'orbs' ? this.skinSwatch(it)
@@ -1266,6 +1320,8 @@
         else if (req) {
           // earned only — show the achievement that unlocks it, never a price
           btns = '<button class="c-btn locked earned-btn" disabled>★ ' + T('ach_' + req) + '</button>';
+        } else if (need) {
+          btns = '<button class="c-btn locked earned-btn" disabled>🎁 ' + Math.min(Store.gifts, need) + '/' + need + ' ' + T('giftsWord') + '</button>';
         } else {
           const afford = Store.shards >= price.shards;
           btns = '<button class="c-btn buy' + (afford ? '' : ' locked') + '" data-act="buy" data-id="' + it.id + '">◆ ' + price.shards.toLocaleString() + '</button>';
@@ -2471,6 +2527,19 @@
         const st = document.createElement('div');
         st.className = 'ge-mission'; st.innerHTML = '🔥 ' + data.dailyStreak + ' ' + T('dayStreak');
         gm.appendChild(st);
+      }
+      if (data.gifts > 0) {
+        const X = LUMEN.Festive, goal = X && X.next();
+        const el = document.createElement('div');
+        el.className = 'ge-mission';
+        el.textContent = '🎁 +' + data.gifts + ' ' + T('giftsWord') + (goal ? ' · ' + Store.gifts + '/' + goal.n + ' ' + C.name(goal.id) : '');
+        gm.appendChild(el);
+        (data.giftsWon || []).forEach((id) => {
+          const u = document.createElement('div');
+          u.className = 'ge-mission ge-unlock';
+          u.textContent = '✦ ' + T('giftOpened', { n: C.name(id) });
+          gm.appendChild(u);
+        });
       }
       (data.achievements || []).forEach((a) => {
         const el = document.createElement('div');

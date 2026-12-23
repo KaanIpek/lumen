@@ -189,6 +189,7 @@
     // blocks the boot, never throws into it, and on the web it answers "not an
     // installed app" and stops. See js/update.js.
     if (LUMEN.Update) LUMEN.Update.check().catch(() => {});
+    if (LUMEN.UI.arriveSeason) LUMEN.UI.arriveSeason();
     game.run();
     openDeepLink(game);
 

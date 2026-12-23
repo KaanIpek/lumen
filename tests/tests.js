@@ -1990,7 +1990,7 @@
     eq(new Set(ids).size, ids.length, 'no duplicate ids');
     for (const it of C.SKINS.concat(C.TRAILS, C.MAPS)) {
       // every item is either priced or earned — never both, never neither
-      const p = C.price(it.id), req = C.requirement(it.id);
+      const p = C.price(it.id), req = C.requirement(it.id) || C.giftGoal(it.id);
       assert(!!p !== !!req, it.id + ' is either for sale or earned, not both');
       assert(!!L.t('cos_' + it.id), it.id + ' has a name');
       assert(!!L.t('cosd_' + it.id), it.id + ' has a description');
@@ -4031,74 +4031,235 @@
     freshStorage();
   });
 
-  test('Yuletide: the menu line offers the season once, and one tap flies it', () => {
+  test('Yuletide: the menu card offers the season, then becomes the sack', () => {
     freshStorage();
-    const C = L.Cosmetics, U = L.UI;
-    const real = C.inSeason.bind(C), openShop = U.openShop, toast = U.toast;
+    const C = L.Cosmetics, U = L.UI, X = L.Festive;
+    const real = C.inSeason, openShop = U.openShop, toast = U.toast, render = U.renderShop;
     let b = document.getElementById('btn-season');
     const made = !b;
     if (made) { b = document.createElement('button'); b.id = 'btn-season'; document.body.appendChild(b); }
     let shop = null;
-    U.openShop = (t) => { shop = t; }; U.toast = () => {};
+    U.openShop = (t) => { shop = t; }; U.toast = () => {}; U.renderShop = () => {};
+    const dressed = () => document.documentElement.classList.contains('xmas');
     try {
       C.inSeason = () => null; U.refreshSeason();
       assert(b.classList.contains('hidden'), 'out of season it says nothing');
+      eq(dressed(), false, 'and the menu wears its own clothes');
 
       C.inSeason = () => 'yuletide'; U.refreshSeason();
-      assert(!b.classList.contains('hidden'), 'in season it is there');
+      assert(!b.classList.contains('hidden') && dressed(), 'in season both are there');
       assert(b.textContent.indexOf(C.name('yuletide')) >= 0 && b.textContent.indexOf('{') < 0,
-        'and names the world (' + b.textContent + ')');
+        'and it names the world (' + b.textContent + ')');
       const pct = Math.round((C.SEASON_BONUS - 1) * 100);
       assert(b.textContent.indexOf(String(pct)) >= 0, 'with the bonus the game actually pays (' + pct + '%)');
       U.flySeason();
       eq(L.Store.map, 'yuletide', 'one tap equips a world you own');
-      assert(b.classList.contains('hidden'), 'and then the line has done its job');
       eq(shop, null, 'without a detour through the shop');
+      assert(!b.classList.contains('hidden'), 'the card stays');
+      assert(b.textContent.indexOf('0/' + X.GOALS[0].n) >= 0 && b.textContent.indexOf(C.name(X.GOALS[0].id)) >= 0,
+        'and shows the sack: ' + b.textContent);
+      L.Store.gifts = X.GOALS[X.GOALS.length - 1].n; U.refreshSeason();
+      assert(b.textContent.indexOf('/') < 0 && b.textContent.indexOf('{') < 0, 'a full sack shows no next goal: ' + b.textContent);
+      U.flySeason();
+      eq(shop, 'customize', 'a second tap opens the shelf the presents are on');
 
-      C.inSeason = () => 'hallowmere'; U.refreshSeason(); U.flySeason();
+      C.inSeason = () => 'hallowmere'; shop = null; U.refreshSeason(); U.flySeason();
+      eq(dressed(), false, 'another season is not Christmas');
       eq(L.Store.map, 'yuletide', 'a world you do NOT own is never equipped for you');
       eq(shop, 'maps', 'it takes you to its card instead');
     } finally {
-      C.inSeason = real; U.openShop = openShop; U.toast = toast;
+      C.inSeason = real; U.openShop = openShop; U.toast = toast; U.renderShop = render;
       if (made) b.remove();
+      document.documentElement.classList.remove('xmas');
       C.equip('deepfield');
     }
     freshStorage();
   });
 
-  test('Yuletide: the candy cane never reaches into the opening', () => {
-    // Every cap may only grow AWAY from the gap. Drawn here against a recorder
-    // that keeps the extreme y of every path point, bar by bar.
+  test('Christmas: only somebody still on the default world is moved, once a season', () => {
     freshStorage();
-    const C = L.Cosmetics;
+    const C = L.Cosmetics, U = L.UI, toast = U.toast;
+    const xmas = new Date(2027, 11, 24), newYear = new Date(2028, 0, 3), next = new Date(2028, 11, 20);
+    U.toast = () => {};
+    try {
+      eq(U.arriveSeason(xmas), false, 'not before the tutorial has been played');
+      eq(L.Store.map, 'deepfield', 'and nothing moved');
+      L.Store.tutorialDone = true;
+      eq(U.arriveSeason(new Date(2027, 6, 4)), false, 'not in July');
+      eq(U.arriveSeason(xmas), true, 'Christmas arrives');
+      eq(L.Store.map, 'yuletide', 'on the menu and on PLAY');
+      C.equip('deepfield');
+      eq(U.arriveSeason(xmas), false, 'going back is respected');
+      eq(U.arriveSeason(newYear), false, 'January belongs to the same Christmas');
+      eq(L.Store.map, 'deepfield', 'so they stay where they put themselves');
+      eq(U.arriveSeason(next), true, 'next year it may ask again');
+      freshStorage();
+      L.Store.tutorialDone = true; C.grant('moss'); C.equip('moss');
+      eq(U.arriveSeason(xmas), false, 'a chosen world is never replaced');
+      eq(L.Store.map, 'moss', 'at all');
+    } finally { U.toast = toast; document.documentElement.classList.remove('xmas'); }
+    freshStorage();
+  });
+
+  test('Christmas: nothing festive is painted inside an opening', () => {
+    // The bars are pictures now, so the promise is checked on pixels: paint
+    // them on a clear canvas and read back every opening, over the bar itself.
+    freshStorage();
+    const C = L.Cosmetics, X = L.Festive;
     C.equip('yuletide');
     const g = newGame(390, 844);
     g.start();
-    eq(g.world && g.world.id, 'yuletide', 'the run is on the world');
-    const gap = { y: g.playTop + g.playH * 0.5, h: g.playH * 0.3 };
-    const ob = { x: 200, w: g.obstacleW, gaps: [gap], _a: 1, passed: false };
-    const src = String(g.drawObstacles);
-    assert(src.indexOf("cap === 'candycane'") > 0, 'the cap is drawn by drawObstacles');
-    const pts = [];
-    const real = g.ctx;
-    let ink = '';
-    const rec = new Proxy(real, {
-      get(t, k) {
-        if (k === 'moveTo' || k === 'lineTo') return (x, y) => { if (/^hsla\(206 /.test(ink)) pts.push(y); };
-        const v = t[k];
-        return typeof v === 'function' ? v.bind(t) : v;
-      },
-      set(t, k, v) { if (k === 'fillStyle') ink = String(v); t[k] = v; return true; },
-    });
-    g.obstacles = [ob];
-    g.ctx = rec;
-    try { g.drawObstacles(rec); } finally { g.ctx = real; }
-    assert(pts.length >= 16, 'stripes were drawn (' + pts.length + ' points)');
-    const top = gap.y - gap.h * 0.5, bot = gap.y + gap.h * 0.5;
-    for (const y of pts) assert(y <= top || y >= bot, 'a stripe point sits inside the opening at ' + y.toFixed(1));
-    for (const y of pts) assert(y >= g.playTop - 0.5 && y <= g.playBottom + 0.5, 'or spills past the bar at ' + y.toFixed(1));
+    const c = document.createElement('canvas'); c.width = 390; c.height = 844;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    let bars = 0;
+    for (const gift of [false, true]) {
+      for (const f of [0.12, 0.3, 0.5, 0.74, 0.9]) {
+        const h = Math.round(g.playH * 0.22), top = Math.round(g.playTop + f * (g.playH - h)), bot = top + h;
+        const ob = { x: 180, w: g.obstacleW, gaps: [{ y: top + h / 2, h }], _a: 1, _mx: 0, _my: 0, _gift: gift };
+        x.clearRect(0, 0, 390, 844);
+        X.gates(x, g, [{ ob, y0: g.playTop, y1: top }, { ob, y0: bot, y1: g.playBottom }]);
+        const d = x.getImageData(180, top + 1, Math.floor(ob.w), h - 2).data;
+        let ink = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 6) ink++;
+        eq(ink, 0, (gift ? 'presents' : 'cane') + ' at ' + f + ': ' + ink + ' painted pixels in the opening');
+        // and the bar really is there, to its last pixel: a decoration that
+        // stopped short would show a gap that kills
+        const solid = (y0, y1) => {
+          const q = x.getImageData(Math.round(180 + ob.w * 0.3), y0, 1, y1 - y0).data;
+          for (let i = 3; i < q.length; i += 4) if (q[i] < 250) return false;
+          return true;
+        };
+        assert(solid(Math.ceil(g.playTop) + 1, top - 1), 'the hanging bar is solid (' + f + ', ' + gift + ')');
+        assert(solid(bot + 1, Math.floor(g.playBottom) - 1), 'the standing bar is solid (' + f + ', ' + gift + ')');
+        bars++;
+      }
+    }
+    eq(bars, 10, 'every case was measured');
     g.toMenu(); C.equip('deepfield');
     freshStorage();
+  });
+
+  test('Christmas: high contrast and the colour-vision presets keep the plain bar', () => {
+    freshStorage();
+    const C = L.Cosmetics, X = L.Festive;
+    C.equip('yuletide');
+    const g = newGame(390, 844);
+    g.start();
+    g.obstacles = [{ x: 200, w: g.obstacleW, gaps: [{ y: g.playTop + g.playH / 2, h: 200 }], passed: false, spec: {} }];
+    const real = X.gates; let n = 0;
+    X.gates = () => { n++; };
+    try {
+      g.drawObstacles(g.ctx); eq(n, 1, 'normally the world paints its own');
+      L.Store.highContrast = true; g.drawObstacles(g.ctx); eq(n, 1, 'high contrast does not');
+      L.Store.highContrast = false; L.Store.colorblind = 'deutan'; g.drawObstacles(g.ctx); eq(n, 1, 'nor a colour-vision preset');
+      L.Store.colorblind = 'off';
+      C.equip('deepfield'); g.start(); g.drawObstacles(g.ctx); eq(n, 1, 'nor any other world');
+    } finally { X.gates = real; }
+    g.toMenu();
+    freshStorage();
+  });
+
+  test('Christmas: the sack fills on runs that count, and gives what it promises', () => {
+    freshStorage();
+    const C = L.Cosmetics, X = L.Festive;
+    C.equip('yuletide');
+    const g = newGame(390, 844);
+    g.start();
+    const m = { x: 100, y: 300, gift: true };
+    for (const flag of ['attract', 'tutorial', 'cheated']) {
+      const was = g[flag]; g[flag] = true; X.collect(g, m); g[flag] = was;
+      eq(L.Store.gifts, 0, 'nothing counts in ' + flag);
+    }
+    let last = 0;
+    for (const q of X.GOALS) {
+      assert(q.n > last, 'goals climb'); last = q.n;
+      const it = C.def(q.id);
+      assert(it && it.gifts === q.n, q.id + ' and the catalogue agree on ' + q.n);
+      eq(C.price(q.id), null, q.id + ' has no price');
+      L.Store.shards = 999999; eq(C.buy(q.id), false, 'and cannot be bought');
+      while (L.Store.gifts < q.n - 1) X.collect(g, m);
+      eq(C.owned(q.id), false, q.id + ' is locked one short');
+      X.collect(g, m);
+      eq(C.owned(q.id), true, q.id + ' opens at ' + q.n);
+      eq(C.equip(q.id), true, 'and can be worn');
+    }
+    eq(X.next(), null, 'then the sack is full');
+    const gated = [].concat(C.SKINS, C.TRAILS, C.MAPS, C.SIGNATURES).filter((i) => i.gifts).length;
+    eq(gated, X.GOALS.length, 'nothing asks for presents without being a goal');
+    // progress travels with a transfer code like everything else
+    const code = L.Save.export(), n = L.Store.gifts;
+    freshStorage(); eq(L.Store.gifts, 0, 'wiped');
+    L.Save.apply(code); eq(L.Store.gifts, n, 'and restored');
+    g.toMenu();
+    freshStorage();
+  });
+
+  test('Christmas: a wrapped bounty really reaches the sack, any day of the year', () => {
+    freshStorage();
+    const C = L.Cosmetics, real = C.inSeason;
+    C.inSeason = () => null;                       // March
+    try {
+      for (const [map, want] of [['yuletide', 1], ['deepfield', 0]]) {
+        freshStorage(); C.equip(map);
+        const g = newGame(390, 844);
+        g.start(); g.tutorial = false;
+        g.collectMote({ x: 100, y: 300, r: 12, bounty: true, gift: true });
+        eq(L.Store.gifts, want, map + ' out of season');
+        g.toMenu();
+      }
+      C.inSeason = () => 'yuletide'; freshStorage();
+      const g = newGame(390, 844);
+      g.start(); g.tutorial = false;
+      g.collectMote({ x: 100, y: 300, r: 12, bounty: true, gift: true });
+      eq(L.Store.gifts, 1, 'in season any world will do');
+      g.collectMote({ x: 100, y: 300, r: 12 });
+      eq(L.Store.gifts, 1, 'and an ordinary mote is not a present');
+      g.toMenu();
+    } finally { C.inSeason = real; }
+    freshStorage();
+  });
+
+  test('Christmas: the chain is a tune, and the sleigh passes once per flow', () => {
+    freshStorage();
+    const C = L.Cosmetics, X = L.Festive, sing = X.sing;
+    for (const bar of X.CAROL) {
+      assert(bar.length >= 1 && bar.length <= 6, 'a mote plays a phrase, not a page');
+      for (const [n, b] of bar) assert(n >= -12 && n <= 12 && b > 0, 'in a singable range');
+    }
+    eq(X.CAROL[2].map((q) => q[0]).join(), '4,7,0,2', 'jingle ALL THE WAY goes E G C D');
+    const steps = [];
+    X.sing = (k) => { steps.push(k); return 1; };
+    try {
+      C.equip('yuletide');
+      const g = newGame(390, 844);
+      g.start(); g.tutorial = false;
+      for (let i = 0; i < 3; i++) g.collectMote({ x: 100, y: 300, r: 12 });
+      g.breakCombo();
+      g.collectMote({ x: 100, y: 300, r: 12 });
+      eq(steps.join(), '0,1,2,3', 'a lost chain does not restart the song');
+      eq(g._sleighAt, null, 'no sleigh yet');
+      X.onFlow(g);
+      eq(g._sleighAt, g.bg.lt, 'flow sends it');
+      g.bg.lt += 60; X.flyby(g.ctx, g);
+      eq(g._sleighAt, null, 'and it leaves');
+      g.start(); steps.length = 0;
+      g.collectMote({ x: 100, y: 300, r: 12 });
+      eq(steps.join(), '0', 'a new run starts at the first bar');
+      g.toMenu();
+    } finally { X.sing = sing; }
+    freshStorage();
+  });
+
+  test('Christmas: its words exist in all four languages', () => {
+    const missing = [];
+    for (const lang of ['en', 'tr', 'es', 'zh']) {
+      L.i18n.set(lang);
+      for (const k of ['sackTitle', 'sackNext', 'sackFull', 'giftGot', 'giftOpened', 'giftsWord',
+        ...L.Festive.GOALS.flatMap((q) => ['cos_' + q.id, 'cosd_' + q.id, 'cosf_' + q.id])]) {
+        if (L.t(k) === k) missing.push(lang + '/' + k);
+      }
+    }
+    L.i18n.set('en');
+    eq(missing.join(), '', 'missing');
   });
 
   test('Seasons: the preview is the menu\'s, and never a real run\'s', () => {

@@ -100,6 +100,12 @@
     { id: 'gaffer',   tier: 'mid',     hue: 214, sat: 30, light: 52, deco: 'gaffer' },
 
     // A hole with a rim, and the current arcing across it.
+    // Presents (js/festive.js). `gifts` is how many you have to catch: no price,
+    // no shortcut, and no deadline either -- YULETIDE drops them all year.
+    { id: 'snowman',  gifts: 8,  hue: 204, sat: 70, light: 84, deco: 'snowman' },
+    { id: 'prancer',  gifts: 15, hue: 32,  sat: 82, light: 60, deco: 'prancer' },
+    { id: 'kringle',  gifts: 24, hue: 354, sat: 88, light: 62, deco: 'kringle' },
+
     { id: 'singularity', tier: 'premium', hue: 286, sat: 74, light: 40, deco: 'singularity' },
   ];
 
@@ -124,6 +130,7 @@
     { id: 'wisp',       tier: 'mid',     style: 'wisp' },
     { id: 'loong',      tier: 'premium', style: 'loong' },
     { id: 'halo',   req: 'chain2',   style: 'halo' },
+    { id: 'fairylights', gifts: 3,   style: 'fairylights' },
     { id: 'wake',   req: 'flow3',    style: 'wake' },
 
     // Divots. The pitch takes a beating behind you.
@@ -339,7 +346,7 @@
     { id: 'yuletide',  shards: 0, tier: 'free', bg: 222, bg2: 230, neb: [214, 200], dust: 206, wall: 158,
       gate: 356, gateSat: 84, gateLight: 62, nebA: 0.35,
       trait: 'stately', speed: 0.92, gap: 0.96,
-      scene: 'yuletide', live: 'yuletide', gateCap: 'candycane', moteSkin: 'bauble', dustMode: 'snow',
+      scene: 'yuletide', live: 'yuletide', flowHue: 164, moteSkin: 'bauble', dustMode: 'snow',
       sky: [[0, 226, 52, 17], [0.22, 220, 50, 22], [0.40, 212, 44, 19],
             [0.60, 226, 46, 10], [1, 230, 48, 6]] },
   ];
@@ -564,13 +571,15 @@
     price(id) {
       const it = find(id);
       if (!it) return null;
-      if (it.req) return null;                       // achievement-only
+      if (it.req || it.gifts) return null;           // earned, never sold
       if (it.shards != null) return { shards: it.shards, usd: 0 };  // maps: shards only
       const t = TIER[it.tier] || TIER.cheap;
       return { shards: t.shards, usd: t.usd };
     },
     // The achievement that unlocks an earned-only item, if any.
     requirement(id) { const it = find(id); return it && it.req ? it.req : null; },
+    // How many presents it takes, for the four that come out of the sack.
+    giftGoal(id) { const it = find(id); return (it && it.gifts) || 0; },
 
     owned(id) {
       // Free means you have it. This used to be a hand-written list of the three
@@ -582,6 +591,7 @@
       if (id === DEFAULTS.skin || id === DEFAULTS.trail || id === DEFAULTS.map) return true;
       const it = find(id);
       if (it && it.tier === 'free') return true;
+      if (it && it.gifts && Store.gifts >= it.gifts) return true;
       if (Store.unlocks.indexOf(id) >= 0) return true;
       // earned items unlock the moment their achievement lands
       const req = this.requirement(id);
