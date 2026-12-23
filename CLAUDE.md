@@ -14,6 +14,14 @@ before acting on it. **This file records a state, and state expires.**
 
 ---
 
+## 2026-12-23 (night) — 1.0.9 live on BOTH stores, Apple event in review
+
+- App Store 1.0.9 (106) went live 21:29 UTC; lookup reads 1.0.9 in US, TR, GB, DE.
+  `release.json` raised (build 104, iosBuild 106, androidBuild 104), live on Pages.
+- In-app event 6850921469 submitted 21:4x UTC, `WAITING_FOR_REVIEW` (submission
+  00b83bc5-251c-455b-8832-f048371b3c4e). Shows from 25 Dec 12:00Z, runs 26 Dec -
+  5 Jan, 20 territories. Script: `work/submit-event109.js` (images + dates checked).
+
 ## 2026-12-23 (evening) — 1.0.9 live on Play, in review at Apple
 
 Submitted on the owner's yes ("Evet, ikisine gönder").
@@ -232,8 +240,8 @@ Staging record:
 
 ## Next tasks, in order
 
-0. **When Apple serves 1.0.9:** `release.json` iosBuild 106 and build 104
-   (androidBuild is already 104), push, then submit the in-app event.
+0. **Read the in-app event's review result** (`/v1/appEvents/6850921469`); if it
+   is approved after 25 Dec 12:00Z, check that it really shows.
 1. **The 2026-12 ballot closes on 31 Dec.** Then: read
    `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
    next ballot and set its `last`. If the backend is paused again, the owner
