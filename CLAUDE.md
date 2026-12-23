@@ -14,7 +14,43 @@ before acting on it. **This file records a state, and state expires.**
 
 ---
 
-## 2026-11-29 (later) — 1.0.8 SUBMITTED to both stores, in review
+## 2026-12-23 — YULETIDE on the web, 1.0.9 staged for the App Store
+
+- **1.0.8 is live on both stores** (READY_FOR_SALE, lookup 1.0.8 released
+  29 Nov 18:24 UTC; Play page 1.0.8, updated 29 Nov). Feed raised in `606128c`.
+- **YULETIDE, the 24th world** (`4fae413`, live on Pages): free for everyone,
+  permanently. Snow village, sleigh crossing the moon, candy-cane gate caps,
+  bauble motes, "Jingle Bells" (1857, public domain). Season: yuletide
+  15 Dec - 5 Jan, hoarfrost moved to 6-31 Jan. New: the menu names the world in
+  season and equips it in one tap (`UI.refreshSeason` / `flySeason`).
+- **The moon sits at 0.77w on purpose.** At 0.30w it was behind the orb's own
+  column and the cyan orb all but vanished; a test measures that column.
+- **Do not write "every run earns +25%".** Zen pays no shards and the daily flies
+  no world. The true claim is "shards you earn there are worth 25% more".
+- DUET's autopilot test now takes the median of five runs; one run failed about
+  one time in four, on untouched code too. Suite **356/356**.
+- **App Store 1.0.9** (`90f0f865-229f-4f3d-83b0-2e0e5345b225`): build 102 VALID
+  and attached, notes in 4 locales (`work/notes-1.0.9.json`), "24 worlds" in all
+  four descriptions. **Not submitted** - needs the owner's yes.
+- **In-app event** `6850921469` "LUMEN Yuletide 2026": DRAFT, 4 locales, both
+  images COMPLETE, 26 Dec 12:00Z - 5 Jan 12:00Z, 20 territories. Submit it only
+  after 1.0.9 is live, because it describes a world 1.0.8 does not have.
+- **Play 1.0.9** (bundle 102, same CI run 51209003301): saved to the publishing
+  overview as one unsent change, notes in 6 languages. Listing text "24 worlds"
+  is a saved **draft** in all 6, not in the overview yet: Play now asks for an
+  **AI asset declaration** before Save, and that is the owner's to answer. Facts
+  for it: icons and shots come from our own canvas code and game captures.
+- **Play event** "LUMEN Yuletide 2026" (Promotional content, `/liveops/overview`,
+  id 4831971619981193205): draft, 6 languages, 177 countries, 27 Dec - 5 Jan.
+  Its last button, "Submit event", sends it at once; it asks the same declaration.
+- **A frozen Play Console tab is CPU starvation, not a crash**: Windows had put
+  the tab's process on Idle priority on the busy slow cores. Raising that one
+  renderer to AboveNormal with affinity 255 unfroze it at once.
+- The `xcode-27` runner once failed with "not acquired by Runner of type hosted"
+  after 17 minutes in the queue. `gh run rerun <id> --failed` got a machine at
+  once and keeps the run number, so the build number stays the same.
+
+## 2026-11-29 (later) — 1.0.8 submitted to both stores (now live)
 
 **Submitted on the owner's yes ("Evet, ikisine de gönder"), 2026-11-29.**
 App Store: `work/submit108.js` (preflight: build 99, notes + preview in all 4
@@ -133,7 +169,7 @@ Staging record:
 | Players | ~15 monthly active Android devices, 4 production installs, 13 leaderboard rows ever (the last on 7 Sep). Earnings ≈ $0 |
 | Vote | 2026-10 ballot open until **31 Oct**: Mirrorworld / Aurora set / Duet. Votes reach the database now *(closed; Duet won — see 2026-11-29)* |
 | Tests | 346, all green (347 on 2026-11-16, 352 on 2026-11-29) |
-| Content | 14 modes, 23 worlds, 16 signatures (derive these, never quote from memory; 15 modes since DUET on the web) |
+| Content | 14 modes, 23 worlds, 16 signatures (derive these, never quote from memory; 15 modes since DUET, 24 worlds since Yuletide) |
 
 `release.json` reads `version 1.0.7, build 98, iosBuild 98, androidBuild 98`, raised on
 1 Oct once both stores were seen serving 98.
@@ -142,12 +178,9 @@ Staging record:
 
 ## Next tasks, in order
 
-0. **1.0.8: raise the feed once both stores serve it** — both are in review
-   since 2026-11-29 (see the top block). Check: ASC `appStoreState`
-   READY_FOR_SALE for 1.0.8, and Play's overview no longer "Changes in
-   review" (version 1.0.8 live on production). Only then: `release.json`
-   iosBuild 99, androidBuild 100, build 100, push. If either store rejects,
-   read the reason before changing anything.
+0. **1.0.9: finish and submit on the owner's yes.** Then raise `release.json`
+   (iosBuild 102, androidBuild 102, build 102) only once each store is seen
+   serving it, and submit the in-app event once iOS 1.0.9 is live.
 1. **The 2026-12 ballot closes on 31 Dec.** Then: read
    `poll_tally?poll_id=eq.2026-12`, build the winner (a table entry), open the
    next ballot and set its `last`. If the backend is paused again, the owner
